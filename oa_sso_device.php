@@ -5,6 +5,101 @@ require_once 'config.php';
 require_once __DIR__ . '/views/site_shared.php';
 require_once __DIR__ . '/views/oa_sso.php';
 
+// 兼容旧版 views/oa_sso.php：若服务端未同步新版辅助函数，这里内置一份设备码实现
+if (!function_exists('ssoDeviceClientConfig')) {
+    function ssoDeviceClientConfig($pdo) {
+        $default = [
+            'client_id' => '9mlMPLOPuuQyzFp2dUM4w0KNb4QsBYWmyfGsWHRfKRE',
+            'client_secret' => 'vXj4FnkWN8NJJyNHkFixCW-8ycO29Tsq_BgV6xbXSSViCG08pGEBhAusutx0vsNJUlAGTjjIARLmBK9hWUudPw',
+        ];
+        $cid = trim((string)appSettingGet($pdo, 'oa_sso_device_client_id', ''));
+        $csec = trim((string)appSettingGet($pdo, 'oa_sso_device_client_secret', ''));
+        $issuer = ssoClientConfig($pdo)['issuer'];
+        return [
+            'issuer' => $issuer,
+            'client_id' => $cid !== '' ? $cid : $default['client_id'],
+            'client_secret' => $csec !== '' ? $csec : $default['client_secret'],
+        ];
+    }
+}
+if (!function_exists('ssoDeviceFetchUserinfo')) {
+    function ssoDeviceFetchUserinfo($pdo, $accessToken) {
+        $cfg = ssoDeviceClientConfig($pdo);
+        list($mstatus, $mbody) = ssoHttpRequest($cfg['issuer'] . '/idpOAuth/me', 'GET', null, [
+            'Authorization: Bearer ' . $accessToken,
+            'Accept: application/json',
+        ]);
+        if ($mstatus !== 200) {
+            return [null, '读取 OA 用户信息失败（HTTP ' . $mstatus . '）'];
+        }
+        $info = json_decode((string)$mbody, true);
+        if (!is_array($info) || empty($info['sub'])) {
+            return [null, 'OA 用户信息格式异常'];
+        }
+        return [$info, null];
+    }
+}
+if (!function_exists('ssoDeviceStart')) {
+    function ssoDeviceStart($pdo, &$error = null) {
+        $cfg = ssoDeviceClientConfig($pdo);
+        $post = [
+            'client_id' => $cfg['client_id'],
+            'client_secret' => $cfg['client_secret'],
+            'scope' => 'openid profile email',
+        ];
+        list($status, $body) = ssoHttpRequest($cfg['issuer'] . '/idpOAuth/device/auth', 'POST', $post, ['Accept: application/json']);
+        if ($status !== 200) {
+            $json = json_decode((string)$body, true);
+            $detail = is_array($json) && !empty($json['error_description']) ? $json['error_description'] : ('HTTP ' . $status);
+            $error = 'OA 设备授权发起失败：' . $detail;
+            return null;
+        }
+        $json = json_decode((string)$body, true);
+        if (!is_array($json) || empty($json['device_code']) || empty($json['user_code'])) {
+            $error = 'OA 设备授权返回格式异常';
+            return null;
+        }
+        return $json;
+    }
+}
+if (!function_exists('ssoDevicePoll')) {
+    function ssoDevicePoll($pdo, $deviceCode, &$state = null, &$error = null) {
+        $cfg = ssoDeviceClientConfig($pdo);
+        $post = [
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
+            'device_code' => $deviceCode,
+            'client_id' => $cfg['client_id'],
+            'client_secret' => $cfg['client_secret'],
+        ];
+        list($status, $body) = ssoHttpRequest($cfg['issuer'] . '/idpOAuth/token', 'POST', $post, ['Accept: application/json']);
+        $json = json_decode((string)$body, true);
+        if ($status === 200 && is_array($json) && !empty($json['access_token'])) {
+            $state = 'approved';
+            list($info, $err) = ssoDeviceFetchUserinfo($pdo, $json['access_token']);
+            if (!$info) {
+                $state = 'error';
+                $error = $err;
+                return null;
+            }
+            return $info;
+        }
+        $code = is_array($json) && !empty($json['error']) ? (string)$json['error'] : '';
+        if ($code === 'authorization_pending') {
+            $state = 'pending';
+        } elseif ($code === 'slow_down') {
+            $state = 'slow_down';
+        } elseif ($code === 'access_denied') {
+            $state = 'denied';
+        } elseif ($code === 'expired_token') {
+            $state = 'expired';
+        } else {
+            $state = 'error';
+            $error = is_array($json) && !empty($json['error_description']) ? $json['error_description'] : ('HTTP ' . $status);
+        }
+        return null;
+    }
+}
+
 lotterySessionStart();
 
 // 轮询接口：由页面脚本定时调用，返回 JSON 状态
