@@ -420,10 +420,12 @@ if (php_sapi_name() === 'cli') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>数据库完整性检查 - <?= SITE_NAME ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="font-awesome-4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="assets/css/fa-aliases.css">
+    <link rel="stylesheet" href="assets/css/ui.css">
+    <link rel="stylesheet" href="assets/css/admin.css">
 </head>
-<body class="bg-gray-50 min-h-screen">
+<body class="checkdb-page">
     <div class="max-w-5xl mx-auto px-4 py-8">
         <!-- 头部 -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">

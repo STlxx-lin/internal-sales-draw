@@ -92,10 +92,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>管理员登录 - <?= defined('SITE_NAME') ? htmlspecialchars(SITE_NAME) : '抽奖系统' ?></title>
-        <script src="../assets/css/browser@4.js"></script>
+        <link rel="stylesheet" href="../font-awesome-4.7.0/css/font-awesome.min.css">
+        <link rel="stylesheet" href="../assets/css/fa-aliases.css">
+        <link rel="stylesheet" href="../assets/css/ui.css">
         <link rel="stylesheet" href="../assets/css/admin.css">
     </head>
-    <body class="bg-gray-100 min-h-screen flex items-center justify-center">
+    <body class="min-h-screen flex items-center justify-center">
         <div class="bg-white p-8 rounded-lg shadow-md w-96 border border-gray-200">
             <h1 class="text-2xl font-bold text-center mb-6 text-gray-800">管理员登录</h1>
             <?php if (!empty($login_error)): ?>

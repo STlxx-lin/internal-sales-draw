@@ -25,9 +25,12 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title>管理员登录 - 报销管理</title>
-            <script src="https://cdn.tailwindcss.com"></script>
+            <link rel="stylesheet" href="font-awesome-4.7.0/css/font-awesome.min.css">
+            <link rel="stylesheet" href="assets/css/fa-aliases.css">
+            <link rel="stylesheet" href="assets/css/ui.css">
+            <link rel="stylesheet" href="assets/css/admin.css">
         </head>
-        <body class="bg-gray-100 min-h-screen flex items-center justify-center">
+        <body class="min-h-screen flex items-center justify-center">
             <div class="bg-white p-8 rounded-lg shadow-md w-96">
                 <h1 class="text-2xl font-bold text-center mb-6">报销管理登录</h1>
                 <?php if (isset($login_error)): ?>
@@ -275,15 +278,16 @@ function get_editable_date($record) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>报销管理 - <?php echo SITE_NAME; ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="font-awesome-4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="assets/css/fa-aliases.css">
+    <link rel="stylesheet" href="assets/css/ui.css">
     <link rel="stylesheet" href="assets/css/admin.css">
 </head>
-<body class="bg-gray-100 min-h-screen">
+<body class="expense-page">
     <div class="container mx-auto px-4 py-8">
         <!-- 头部 -->
         <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center flex-wrap gap-3">
                 <h1 class="text-3xl font-bold text-gray-800">
                     <i class="fa fa-cog text-blue-500 mr-2"></i>
                     管理后台
@@ -302,7 +306,7 @@ function get_editable_date($record) {
         <!-- 标签页导航 -->
         <div class="bg-white rounded-lg shadow-lg mb-8">
             <div class="border-b border-gray-200">
-                <nav class="-mb-px flex space-x-8 px-6">
+                <nav class="-mb-px flex space-x-8 px-6" style="white-space:nowrap">
                     <button onclick="window.location.href='admin/projects.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
                         <i class="fa fa-project-diagram mr-2"></i>项目管理
                     </button>

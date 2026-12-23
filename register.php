@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once __DIR__ . '/views/site_shared.php';
 
 $user_ip = getUserIP();
 $user = checkUser($pdo, $user_ip);
@@ -51,97 +52,105 @@ if ($_POST) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-zcode-design>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>用户注册 - <?php echo SITE_NAME; ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户注册 - <?php echo htmlspecialchars(SITE_NAME); ?></title>
+<link rel="stylesheet" href="assets/css/site.css">
 </head>
-<body class="bg-gradient-to-br from-purple-400 via-pink-500 to-red-500 min-h-screen flex items-center justify-center">
-    <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md">
-        <div class="text-center mb-8">
-            <i class="fa fa-user-plus text-5xl text-blue-500 mb-4"></i>
-            <h1 class="text-3xl font-bold text-gray-800"><?php echo SITE_NAME; ?></h1>
-            <p class="text-gray-600 mt-2">欢迎参与抽奖活动</p>
+<body class="auth-page">
+<header class="topbar">
+    <div class="topbar-in">
+        <a class="brand" href="index.php" aria-label="<?php echo htmlspecialchars(SITE_NAME); ?> 首页">
+            <?php echo siteIcon('spark', 'ico-lg'); ?>
+            <span><?php echo htmlspecialchars(SITE_NAME); ?></span>
+            <small>内部抽奖</small>
+        </a>
+        <a class="who" href="admin.php" title="管理员入口">
+            <?php echo siteIcon('shield'); ?>
+            <span>管理员入口</span>
+        </a>
+    </div>
+</header>
+
+<main class="auth-main">
+    <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-head">
+            <span class="auth-icon"><?php echo siteIcon('user', 'ico-lg'); ?></span>
+            <div class="eyebrow"><span class="dot"></span>首次访问 · 身份登记</div>
+            <h1 id="auth-title"><?php echo htmlspecialchars(SITE_NAME); ?></h1>
+            <p>绑定本机 IP 后即可参与销售部内部抽奖活动。</p>
         </div>
 
         <?php if ($error): ?>
-            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
-                <i class="fa fa-exclamation-circle mr-2"></i>
-                <?php echo htmlspecialchars($error); ?>
-            </div>
+        <div class="notice notice-error" role="alert">
+            <?php echo siteIcon('alert'); ?>
+            <span><?php echo htmlspecialchars($error); ?></span>
+        </div>
         <?php endif; ?>
 
         <?php if ($success): ?>
-            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6">
-                <i class="fa fa-check-circle mr-2"></i>
-                <?php echo htmlspecialchars($success); ?>
-            </div>
+        <div class="notice notice-ok" role="status">
+            <?php echo siteIcon('check-circle'); ?>
+            <span><?php echo htmlspecialchars($success); ?></span>
+        </div>
         <?php endif; ?>
 
-        <form method="POST" class="space-y-6">
-            <div>
-                <label for="name" class="block text-sm font-medium text-gray-700 mb-2">
-                    <i class="fa fa-user mr-2"></i>请输入您的姓名
-                </label>
-                <input type="text" 
-                       id="name" 
-                       name="name" 
+        <form method="POST" class="auth-form" novalidate>
+            <div class="field">
+                <label for="name">真实姓名</label>
+                <input type="text"
+                       id="name"
+                       name="name"
                        value="<?php echo htmlspecialchars($_POST['name'] ?? ''); ?>"
-                       class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
                        placeholder="请输入您的真实姓名"
+                       autocomplete="name"
                        required
                        maxlength="100">
             </div>
 
-            <div class="bg-gray-50 p-4 rounded-lg">
-                <div class="text-sm text-gray-600">
-                    <i class="fa fa-info-circle mr-2"></i>
-                    <strong>注册说明：</strong>
-                </div>
-                <ul class="text-sm text-gray-600 mt-2 space-y-1">
-                    <li>• 系统将自动绑定您的IP地址</li>
-                    <li>• 每个IP地址只能注册一次</li>
-                    <li>• 请使用常用姓名进行注册</li>
-                    <li>• 注册后即可参与抽奖活动</li>
+            <div class="auth-rules">
+                <div class="auth-rules-title"><?php echo siteIcon('info'); ?><span>注册说明</span></div>
+                <ul>
+                    <li>系统将自动绑定您的 IP 地址</li>
+                    <li>每个 IP 地址只能注册一次</li>
+                    <li>请使用常用姓名进行注册</li>
+                    <li>注册后即可参与抽奖活动</li>
                 </ul>
             </div>
 
-            <div class="text-center">
-                <div class="text-sm text-gray-500 mb-4">
-                    当前IP地址：<?php echo htmlspecialchars($user_ip); ?>
-                </div>
-                <button type="submit" 
-                        class="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-3 px-6 rounded-lg font-medium hover:from-blue-600 hover:to-purple-700 transition-all transform hover:scale-105 shadow-lg">
-                    <i class="fa fa-sign-in-alt mr-2"></i>
-                    立即注册
-                </button>
+            <div class="auth-ip">
+                <span>当前 IP 地址</span>
+                <b class="num"><?php echo htmlspecialchars($user_ip); ?></b>
             </div>
+
+            <button type="submit" class="btn-auth">
+                <?php echo siteIcon('arrow'); ?>立即注册
+            </button>
         </form>
 
-        <div class="mt-8 text-center">
-            <a href="admin.php" class="text-blue-500 hover:text-blue-600 text-sm">
-                <i class="fa fa-cog mr-1"></i>
-                管理员入口
-            </a>
-        </div>
-    </div>
+        <p class="auth-foot">已有账号？<a href="index.php">返回抽奖首页</a></p>
+    </section>
+</main>
 
-    <script>
-    // 自动聚焦到姓名输入框
-    document.getElementById('name').focus();
-    
-    // 表单验证
-    document.querySelector('form').addEventListener('submit', function(e) {
-        const name = document.getElementById('name').value.trim();
-        if (name.length < 2) {
-            e.preventDefault();
-            alert('姓名至少需要2个字符');
-            return false;
-        }
-    });
-    </script>
+<footer>
+    <div class="footer-in">
+        <span class="brandline"><i aria-hidden="true"></i><?php echo htmlspecialchars(SITE_NAME); ?> 组委会技术支持</span>
+        <span>© <?php echo date('Y'); ?> 内部系统严禁外传</span>
+    </div>
+</footer>
+
+<script>
+document.getElementById('name').focus();
+document.querySelector('form').addEventListener('submit', function (e) {
+    const name = document.getElementById('name').value.trim();
+    if (name.length < 2) {
+        e.preventDefault();
+        alert('姓名至少需要2个字符');
+        return false;
+    }
+});
+</script>
 </body>
 </html>

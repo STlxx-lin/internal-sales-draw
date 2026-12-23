@@ -22,11 +22,12 @@ if (!isset($record_summary) && isset($pdo)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($page_title) ?> - <?= defined('SITE_NAME') ? htmlspecialchars(SITE_NAME) : '抽奖系统' ?></title>
-    <script src="../assets/css/browser@4.js"></script>
     <link rel="stylesheet" href="../font-awesome-4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="../assets/css/fa-aliases.css">
+    <link rel="stylesheet" href="../assets/css/ui.css">
     <link rel="stylesheet" href="../assets/css/admin.css">
 </head>
-<body class="bg-gray-100 min-h-screen">
+<body>
     <div class="container mx-auto px-4 py-8">
         <header class="admin-header">
             <div>
@@ -80,8 +81,8 @@ if (!isset($record_summary) && isset($pdo)) {
         <div class="admin-panel">
             <aside class="admin-sidebar">
                 <div class="admin-brand">
-                    SALES<span style="color:#75c1ad">.</span> 后台
-                    <small>REWARDS & EXPENSES</small>
+                    SALES<span style="color:var(--accent)">.</span> 后台
+                    <small>REWARDS &amp; EXPENSES</small>
                 </div>
                 <p>工作空间</p>
                 <nav class="-mb-px flex space-x-8 px-6">
@@ -89,7 +90,7 @@ if (!isset($record_summary) && isset($pdo)) {
                         <i class="fa fa-dashboard mr-2"></i>概览面板
                     </a>
                     <a href="projects.php" id="tab-projects" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'projects' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
-                        <i class="fa fa-project-diagram mr-2"></i>项目管理
+                        <i class="fa fa-sitemap mr-2"></i>项目管理
                     </a>
                     <a href="prizes.php" id="tab-prizes" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'prizes' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
                         <i class="fa fa-gift mr-2"></i>奖品管理
@@ -98,16 +99,16 @@ if (!isset($record_summary) && isset($pdo)) {
                         <i class="fa fa-users mr-2"></i>用户管理
                     </a>
                     <a href="user_times.php" id="tab-user-times" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'user-times' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
-                        <i class="fa fa-clock mr-2"></i>次数分配
+                        <i class="fa fa-clock-o mr-2"></i>次数分配
                     </a>
                     <a href="lottery_records.php" id="tab-records" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'records' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
                         <i class="fa fa-history mr-2"></i>抽奖记录
                     </a>
                     <a href="../expense.php" id="tab-expense" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
-                        <i class="fa fa-money-bill-wave mr-2"></i>报销管理
+                        <i class="fa fa-money mr-2"></i>报销管理
                     </a>
                     <a href="index.php?action=logout" onclick="return confirm('确定要退出登录吗？')" id="tab-logout" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
-                        <i class="fa fa-sign-out-alt mr-2"></i>退出登录
+                        <i class="fa fa-sign-out mr-2"></i>退出登录
                     </a>
                 </nav>
                 <div class="sidebar-foot">● 管理员工作空间</div>
