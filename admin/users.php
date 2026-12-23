@@ -13,12 +13,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'add_user':
                 $name = trim($_POST['name'] ?? '');
                 $ip = trim($_POST['ip'] ?? '');
+                $oa_account = trim($_POST['oa_account'] ?? '');
                 if (empty($name)) throw new Exception('用户姓名不能为空');
                 if (empty($ip)) throw new Exception('IP地址不能为空');
-                
-                $stmt = $pdo->prepare("INSERT INTO users (name, ip_address) VALUES (?, ?)");
-                $stmt->execute([$name, $ip]);
-                logAdminAction('add_user', '成功', ['name' => $name, 'ip_address' => $ip], $admin_log_file);
+                if ($oa_account !== '') {
+                    $chk = $pdo->prepare("SELECT id FROM users WHERE LOWER(oa_account) = LOWER(?) AND oa_account <> '' LIMIT 1");
+                    $chk->execute([$oa_account]);
+                    if ($chk->fetch()) throw new Exception('该 OA 账号已被其他用户绑定');
+                }
+                $stmt = $pdo->prepare("INSERT INTO users (name, ip_address, oa_account) VALUES (?, ?, ?)");
+                $stmt->execute([$name, $ip, $oa_account !== '' ? $oa_account : null]);
+                logAdminAction('add_user', '成功', ['name' => $name, 'ip_address' => $ip, 'oa_account' => $oa_account], $admin_log_file);
                 header('Location: users.php?msg=' . urlencode('用户添加成功'));
                 exit;
 
@@ -26,12 +31,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $id = (int)($_POST['id'] ?? 0);
                 $name = trim($_POST['name'] ?? '');
                 $ip = trim($_POST['ip'] ?? '');
+                $oa_account = trim($_POST['oa_account'] ?? '');
                 if (empty($name)) throw new Exception('用户姓名不能为空');
                 if (empty($ip)) throw new Exception('IP地址不能为空');
-                
-                $stmt = $pdo->prepare("UPDATE users SET name = ?, ip_address = ? WHERE id = ?");
-                $stmt->execute([$name, $ip, $id]);
-                logAdminAction('edit_user', '成功', ['id' => $id, 'name' => $name, 'ip_address' => $ip], $admin_log_file);
+                if ($oa_account !== '') {
+                    $chk = $pdo->prepare("SELECT id FROM users WHERE LOWER(oa_account) = LOWER(?) AND oa_account <> '' AND id <> ? LIMIT 1");
+                    $chk->execute([$oa_account, $id]);
+                    if ($chk->fetch()) throw new Exception('该 OA 账号已被其他用户绑定');
+                }
+                $stmt = $pdo->prepare("UPDATE users SET name = ?, ip_address = ?, oa_account = ? WHERE id = ?");
+                $stmt->execute([$name, $ip, $oa_account !== '' ? $oa_account : null, $id]);
+                logAdminAction('edit_user', '成功', ['id' => $id, 'name' => $name, 'ip_address' => $ip, 'oa_account' => $oa_account], $admin_log_file);
                 header('Location: users.php?msg=' . urlencode('用户更新成功'));
                 exit;
 
@@ -258,6 +268,7 @@ require dirname(__DIR__) . '/views/admin/header.php';
             <tr>
                 <th class="px-6 py-3">ID</th>
                 <th class="px-6 py-3">姓名</th>
+                <th class="px-6 py-3">OA账号</th>
                 <th class="px-6 py-3">IP地址</th>
                 <th class="px-6 py-3">注册时间</th>
                 <th class="px-6 py-3">操作</th>
@@ -266,13 +277,14 @@ require dirname(__DIR__) . '/views/admin/header.php';
         <tbody id="users-body">
             <?php if (empty($users)): ?>
             <tr>
-                <td colspan="5" class="px-6 py-8 text-center text-gray-400">暂无用户数据</td>
+                <td colspan="6" class="px-6 py-8 text-center text-gray-400">暂无用户数据</td>
             </tr>
             <?php else: ?>
                 <?php foreach ($users as $user): ?>
                 <tr class="bg-white border-b" data-name="<?php echo htmlspecialchars($user['name']); ?>">
                     <td class="px-6 py-4"><?php echo $user['id']; ?></td>
                     <td class="px-6 py-4 font-medium text-gray-800"><?php echo htmlspecialchars($user['name']); ?></td>
+                    <td class="px-6 py-4 text-gray-600"><?php echo !empty($user['oa_account']) ? htmlspecialchars($user['oa_account']) : '<span class="text-gray-400">未绑定</span>'; ?></td>
                     <td class="px-6 py-4 text-gray-600"><?php echo htmlspecialchars($user['ip_address']); ?></td>
                     <td class="px-6 py-4 text-gray-500"><?php echo date('Y-m-d H:i', strtotime($user['created_at'])); ?></td>
                     <td class="px-6 py-4 whitespace-nowrap">
@@ -282,7 +294,7 @@ require dirname(__DIR__) . '/views/admin/header.php';
                                 <span>查看详情</span>
                                 <i class="fa fa-angle-right" aria-hidden="true"></i>
                             </button>
-                            <button type="button" onclick="editUser(<?php echo $user['id']; ?>, '<?php echo htmlspecialchars($user['name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($user['ip_address'], ENT_QUOTES); ?>')" class="btn-action-icon btn-action-edit" title="编辑用户">
+                            <button type="button" onclick="editUser(<?php echo $user['id']; ?>, '<?php echo htmlspecialchars($user['name'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($user['ip_address'], ENT_QUOTES); ?>', '<?php echo htmlspecialchars($user['oa_account'] ?? '', ENT_QUOTES); ?>')" class="btn-action-icon btn-action-edit" title="编辑用户">
                                 <i class="fa fa-pencil-square-o"></i>
                             </button>
                             <button type="button" onclick="deleteUser(<?php echo $user['id']; ?>)" class="btn-action-icon btn-action-delete" title="删除用户">
@@ -311,6 +323,10 @@ require dirname(__DIR__) . '/views/admin/header.php';
                 <label class="block text-sm font-medium text-gray-700 mb-2">IP地址</label>
                 <input type="text" name="ip" class="w-full border border-gray-300 rounded-lg px-3 py-2" required placeholder="例如 127.0.0.1">
             </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">OA 系统账号（用于免密登录，可留空）</label>
+                <input type="text" name="oa_account" class="w-full border border-gray-300 rounded-lg px-3 py-2" placeholder="例如 Ethan">
+            </div>
             <div class="flex justify-end space-x-3">
                 <button type="button" onclick="hideModal('add-user-modal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">
                     取消
@@ -337,6 +353,10 @@ require dirname(__DIR__) . '/views/admin/header.php';
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-2">IP地址</label>
                 <input type="text" name="ip" id="edit-user-ip" class="w-full border border-gray-300 rounded-lg px-3 py-2" required>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">OA 系统账号（用于免密登录，可留空）</label>
+                <input type="text" name="oa_account" id="edit-user-oa" class="w-full border border-gray-300 rounded-lg px-3 py-2" placeholder="例如 Ethan">
             </div>
             <div class="flex justify-end space-x-3">
                 <button type="button" onclick="hideModal('edit-user-modal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">
@@ -517,10 +537,12 @@ require dirname(__DIR__) . '/views/admin/header.php';
 </div>
 
 <script>
-function editUser(id, name, ip) {
+function editUser(id, name, ip, oaAccount) {
     document.getElementById('edit-user-id').value = id;
     document.getElementById('edit-user-name').value = name;
     document.getElementById('edit-user-ip').value = ip;
+    var oaEl = document.getElementById('edit-user-oa');
+    if (oaEl) oaEl.value = oaAccount || '';
     showModal('edit-user-modal');
 }
 

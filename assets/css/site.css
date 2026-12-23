@@ -405,3 +405,21 @@
     .auth-head h1 { font-size: 23px; }
 }
 .is-hidden { display: none !important; }
+
+/* ---------- OA 登录页补充 ---------- */
+.auth-tips { margin: 18px 0 0; padding: 14px 16px; list-style: none; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line-soft); }
+.auth-tips li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.auth-tips .ico { width: 14px; height: 14px; margin-top: 2px; flex: none; color: var(--gold); }
+.auth-head p b { color: var(--fg-soft); font-weight: 600; }
+
+/* ---------- 顶部用户区：名称 + 退出登录 ---------- */
+.who-group { display: inline-flex; align-items: center; gap: 6px; }
+.who-logout { padding: 6px 9px; }
+.who-logout .ico { width: 16px; height: 16px; color: var(--muted); }
+.who-logout:hover { border-color: var(--gold); }
+.who-logout:hover .ico { color: var(--gold-bright); }
+.who b, .who .oa { color: var(--muted); font-weight: 400; font-size: 13px; }
+@media (max-width: 640px) {
+    .who-group .who:not(.who-logout) span { display: none; }
+    .who-group .who:not(.who-logout) { padding: 6px 9px; }
+}

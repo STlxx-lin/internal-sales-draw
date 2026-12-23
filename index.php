@@ -3,12 +3,12 @@ require_once 'config.php';
 require_once __DIR__ . '/views/site_shared.php';
 
 $user_ip = getUserIP();
-$user = checkUser($pdo, $user_ip);
+$user = lotteryCurrentUser($pdo);
 
-// 如果用户不存在，重定向到用户注册页面
+// 未登录则跳转到 OA 账号登录页
 if (!$user) {
-    logUserAction('index_redirect_register', '成功', '未找到用户，跳转注册页');
-    header('Location: register.php');
+    logUserAction('index_redirect_login', '成功', '未登录，跳转登录页');
+    header('Location: login.php');
     exit;
 }
 
@@ -87,11 +87,16 @@ logUserAction('index_view', '成功', ['user_id' => $user['id'], 'project_id' =>
             <a href="history.php">我的战绩</a>
             <a href="admin.php">管理后台</a>
         </nav>
-        <a class="who" href="history.php" title="查看我的抽奖记录">
-            <?php echo siteIcon('user'); ?>
-            <span><?php echo htmlspecialchars($user['name']); ?></span>
-            <span><?php echo htmlspecialchars($user['ip_address']); ?></span>
-        </a>
+        <div class="who-group">
+            <a class="who" href="history.php" title="查看我的抽奖记录">
+                <?php echo siteIcon('user'); ?>
+                <span><?php echo htmlspecialchars($user['name']); ?></span>
+                <?php if (!empty($user['oa_account'])): ?><span>OA · <?php echo htmlspecialchars($user['oa_account']); ?></span><?php else: ?><span><?php echo htmlspecialchars($user['ip_address']); ?></span><?php endif; ?>
+            </a>
+            <a class="who who-logout" href="login.php?action=logout" title="退出登录" aria-label="退出登录">
+                <?php echo siteIcon('logout'); ?>
+            </a>
+        </div>
     </div>
 </header>
 

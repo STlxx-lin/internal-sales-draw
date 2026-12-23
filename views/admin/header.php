@@ -107,6 +107,9 @@ if (!isset($record_summary) && isset($pdo)) {
                     <a href="../expense.php" id="tab-expense" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
                         <i class="fa fa-money mr-2"></i>报销管理
                     </a>
+                    <a href="settings.php" id="tab-settings" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'settings' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                        <i class="fa fa-link mr-2"></i>接口设置
+                    </a>
                     <a href="index.php?action=logout" onclick="return confirm('确定要退出登录吗？')" id="tab-logout" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
                         <i class="fa fa-sign-out mr-2"></i>退出登录
                     </a>

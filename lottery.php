@@ -22,12 +22,12 @@ if (!is_array($input) || !isset($input['project_id']) ||
 $project_id = (int)$input['project_id'];
 require_once __DIR__ . '/config.php';
 $user_ip = getUserIP();
-$user = checkUser($pdo, $user_ip);
+$user = lotteryCurrentUser($pdo);
 
-// 检查用户是否存在
+// 检查登录状态
 if (!$user) {
-    logUserAction('lottery', '失败', '用户不存在');
-    echo json_encode(['success' => false, 'message' => '用户不存在，请先注册']);
+    logUserAction('lottery', '失败', '未登录');
+    echo json_encode(['success' => false, 'message' => '请先使用 OA 系统账号登录']);
     exit;
 }
 

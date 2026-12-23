@@ -1,0 +1,121 @@
+<?php
+require_once 'config.php';
+require_once __DIR__ . '/views/site_shared.php';
+
+// 退出登录
+if (isset($_GET['action']) && $_GET['action'] === 'logout') {
+    lotteryLogoutUser();
+    logUserAction('logout', '成功', '用户退出登录');
+    header('Location: login.php');
+    exit;
+}
+
+// 已登录直接进入抽奖首页
+$current_user = lotteryCurrentUser($pdo);
+if ($current_user) {
+    header('Location: index.php');
+    exit;
+}
+
+$error = '';
+$account = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $account = trim($_POST['account'] ?? '');
+    if ($account === '') {
+        $error = '请输入 OA 系统账号';
+        logUserAction('login', '失败', ['message' => '账号为空']);
+    } else {
+        list($user, $login_error) = oaLoginByAccount($pdo, $account);
+        if ($user) {
+            lotteryLoginUser($user);
+            logUserAction('login', '成功', ['user_id' => (int)$user['id'], 'oa_account' => $account]);
+            header('Location: index.php');
+            exit;
+        }
+        $error = $login_error ?: '登录失败，请重试';
+        logUserAction('login', '失败', ['account' => $account, 'message' => $error]);
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="zh-CN" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>账号登录 - <?php echo htmlspecialchars(SITE_NAME); ?></title>
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body class="auth-page">
+<header class="topbar">
+    <div class="topbar-in">
+        <a class="brand" href="index.php" aria-label="<?php echo htmlspecialchars(SITE_NAME); ?> 首页">
+            <?php echo siteIcon('spark', 'ico-lg'); ?>
+            <span><?php echo htmlspecialchars(SITE_NAME); ?></span>
+            <small>内部抽奖</small>
+        </a>
+        <a class="who" href="admin.php" title="管理员入口">
+            <?php echo siteIcon('shield'); ?>
+            <span>管理员入口</span>
+        </a>
+    </div>
+</header>
+
+<main class="auth-main">
+    <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-head">
+            <span class="auth-icon"><?php echo siteIcon('shield', 'ico-lg'); ?></span>
+            <div class="eyebrow"><span class="dot"></span>OA 系统账号 · 免密登录</div>
+            <h1 id="auth-title"><?php echo htmlspecialchars(SITE_NAME); ?></h1>
+            <p>输入您的 OA 系统账号（如 <b>Ethan</b>），验证通过后进入抽奖大厅。</p>
+        </div>
+
+        <?php if ($error): ?>
+        <div class="notice notice-error" role="alert">
+            <?php echo siteIcon('alert'); ?>
+            <span><?php echo htmlspecialchars($error); ?></span>
+        </div>
+        <?php endif; ?>
+
+        <form method="POST" class="auth-form" novalidate>
+            <div class="field">
+                <label for="account">OA 系统账号</label>
+                <input type="text"
+                       id="account"
+                       name="account"
+                       value="<?php echo htmlspecialchars($account); ?>"
+                       placeholder="请输入 OA 用户名（例如 Ethan）"
+                       autocomplete="username"
+                       required
+                       maxlength="100">
+            </div>
+
+            <div class="auth-ip">
+                <span>当前访问 IP</span>
+                <b class="num"><?php echo htmlspecialchars(getUserIP()); ?></b>
+            </div>
+
+            <button type="submit" class="btn-auth">
+                <?php echo siteIcon('arrow'); ?>登录抽奖大厅
+            </button>
+        </form>
+
+        <ul class="auth-tips">
+            <li><?php echo siteIcon('info'); ?><span>登录账号由 OA 系统统一维护，无需密码。</span></li>
+            <li><?php echo siteIcon('info'); ?><span>首次登录会自动匹配本系统登记的同名用户；如提示未登记，请联系管理员在后台添加并绑定 OA 账号。</span></li>
+        </ul>
+    </section>
+</main>
+
+<footer>
+    <div class="footer-in">
+        <span class="brandline"><i aria-hidden="true"></i><?php echo htmlspecialchars(SITE_NAME); ?> 组委会技术支持</span>
+        <span>© <?php echo date('Y'); ?> 内部系统严禁外传</span>
+    </div>
+</footer>
+
+<script>
+document.getElementById('account').focus();
+</script>
+</body>
+</html>

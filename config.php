@@ -19,6 +19,10 @@ try {
     die("数据库连接失败: " . $e->getMessage());
 }
 
+// OA 系统账号登录与接口配置（含字段/设置表自动补齐）
+require_once __DIR__ . '/views/oa_auth.php';
+ensureOaSchema($pdo);
+
 // 获取用户IP
 function getUserIP() {
     if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
@@ -62,4 +66,5 @@ function logUserAction($action, $status, $detail) {
     $line = $time . "\t" . $ip . "\t" . $action . "\t" . $status . "\t" . $detail_text . PHP_EOL;
     @file_put_contents($log_file, $line, FILE_APPEND | LOCK_EX);
 }
+
 ?>

@@ -21,13 +21,24 @@ $required_tables = [
             `id` INT(11) NOT NULL AUTO_INCREMENT,
             `name` VARCHAR(100) NOT NULL COMMENT '用户姓名',
             `ip_address` VARCHAR(45) NOT NULL COMMENT 'IP地址',
+            `oa_account` VARCHAR(100) NULL COMMENT 'OA系统账号',
             `department_id` INT(11) NULL COMMENT '部门ID',
             `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
             UNIQUE KEY `ip_address` (`ip_address`),
-            KEY `fk_users_department` (`department_id`)
+            KEY `fk_users_department` (`department_id`),
+            KEY `idx_oa_account` (`oa_account`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ],
+    'system_settings' => [
+        'desc' => '系统设置表',
+        'sql' => "CREATE TABLE `system_settings` (
+            `setting_key` VARCHAR(100) NOT NULL COMMENT '设置键',
+            `setting_value` TEXT NULL COMMENT '设置值',
+            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`setting_key`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='系统设置表'",
     ],
     'projects' => [
         'desc' => '抽奖项目表',

@@ -2,6 +2,7 @@
 // Isolated transaction regression tests; never connects to the application database.
 function getUserIP() { return '127.0.0.1'; }
 function checkUser($pdo, $ip) { return ['id' => 1]; }
+function lotteryCurrentUser($pdo) { return ['id' => 1]; }
 function logUserAction($action, $status, $detail) {}
 
 class LotteryTestDatabase
