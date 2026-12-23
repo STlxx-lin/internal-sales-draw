@@ -12,27 +12,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($action) {
             case 'add_project':
                 $name = trim($_POST['name'] ?? '');
-                $show_prize_level = isset($_POST['show_prize_level']) ? (int)$_POST['show_prize_level'] : 1;
+                $show_prize_level = !empty($_POST['show_prize_level']) ? 1 : 0;
+                $status = !empty($_POST['status']) ? 1 : 0;
                 if (empty($name)) {
                     throw new Exception('项目名称不能为空');
                 }
-                $stmt = $pdo->prepare("INSERT INTO projects (name, show_prize_level) VALUES (?, ?)");
-                $stmt->execute([$name, $show_prize_level]);
-                logAdminAction('add_project', '成功', ['name' => $name, 'show_prize_level' => $show_prize_level], $admin_log_file);
+                $stmt = $pdo->prepare("INSERT INTO projects (name, show_prize_level, status) VALUES (?, ?, ?)");
+                $stmt->execute([$name, $show_prize_level, $status]);
+                logAdminAction('add_project', '成功', ['name' => $name, 'show_prize_level' => $show_prize_level, 'status' => $status], $admin_log_file);
                 header('Location: projects.php?msg=' . urlencode('项目添加成功'));
                 exit;
 
             case 'edit_project':
                 $id = (int)($_POST['id'] ?? 0);
                 $name = trim($_POST['name'] ?? '');
-                $show_prize_level = isset($_POST['show_prize_level']) ? (int)$_POST['show_prize_level'] : 1;
+                $show_prize_level = !empty($_POST['show_prize_level']) ? 1 : 0;
+                $status = !empty($_POST['status']) ? 1 : 0;
                 if (empty($name)) {
                     throw new Exception('项目名称不能为空');
                 }
-                $stmt = $pdo->prepare("UPDATE projects SET name = ?, show_prize_level = ? WHERE id = ?");
-                $stmt->execute([$name, $show_prize_level, $id]);
-                logAdminAction('edit_project', '成功', ['id' => $id, 'name' => $name, 'show_prize_level' => $show_prize_level], $admin_log_file);
+                $stmt = $pdo->prepare("UPDATE projects SET name = ?, show_prize_level = ?, status = ? WHERE id = ?");
+                $stmt->execute([$name, $show_prize_level, $status, $id]);
+                logAdminAction('edit_project', '成功', ['id' => $id, 'name' => $name, 'show_prize_level' => $show_prize_level, 'status' => $status], $admin_log_file);
                 header('Location: projects.php?msg=' . urlencode('项目更新成功'));
+                exit;
+
+            case 'toggle_project_status':
+                $id = (int)($_POST['id'] ?? 0);
+                $val = (int)($_POST['val'] ?? 1);
+                $stmt = $pdo->prepare("UPDATE projects SET status = ? WHERE id = ?");
+                $stmt->execute([$val, $id]);
+                logAdminAction('toggle_project_status', '成功', ['id' => $id, 'status' => $val], $admin_log_file);
+                $redirect = !empty($_POST['redirect']) ? $_POST['redirect'] : 'projects.php';
+                header('Location: ' . $redirect . (strpos($redirect, '?') !== false ? '&' : '?') . 'msg=' . urlencode($val ? '项目已启用' : '项目已禁用'));
                 exit;
 
             case 'toggle_prize_level':
@@ -121,14 +133,25 @@ require dirname(__DIR__) . '/views/admin/header.php';
                         </form>
                     </td>
                     <td class="px-6 py-4">
-                        <span class="px-2 py-1 text-xs rounded-full <?php echo $project['status'] ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'; ?>">
-                            <?php echo $project['status'] ? '启用' : '禁用'; ?>
-                        </span>
+                        <form method="POST" action="projects.php" class="inline">
+                            <input type="hidden" name="action" value="toggle_project_status">
+                            <input type="hidden" name="id" value="<?php echo $project['id']; ?>">
+                            <input type="hidden" name="val" value="<?php echo empty($project['status']) ? '1' : '0'; ?>">
+                            <?php if (!empty($project['status'])): ?>
+                                <button type="submit" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 hover:bg-green-200 transition" title="点击禁用该项目">
+                                    <i class="fa fa-toggle-on mr-1.5 text-sm text-green-600"></i>已启用
+                                </button>
+                            <?php else: ?>
+                                <button type="submit" class="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 hover:bg-red-200 transition" title="点击启用该项目">
+                                    <i class="fa fa-toggle-off mr-1.5 text-sm text-red-500"></i>已禁用
+                                </button>
+                            <?php endif; ?>
+                        </form>
                     </td>
                     <td class="px-6 py-4"><?php echo date('Y-m-d H:i', strtotime($project['created_at'])); ?></td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <div class="user-action-group">
-                            <button type="button" onclick="editProject(<?php echo $project['id']; ?>, '<?php echo htmlspecialchars($project['name'], ENT_QUOTES); ?>', <?php echo (int)($project['show_prize_level'] ?? 1); ?>)" class="btn-action-icon btn-action-edit" title="编辑项目">
+                            <button type="button" onclick="editProject(<?php echo $project['id']; ?>, '<?php echo htmlspecialchars($project['name'], ENT_QUOTES); ?>', <?php echo (int)($project['show_prize_level'] ?? 1); ?>, <?php echo (int)($project['status'] ?? 1); ?>)" class="btn-action-icon btn-action-edit" title="编辑项目">
                                 <i class="fa fa-pencil-square-o"></i>
                             </button>
                             <button type="button" onclick="deleteProject(<?php echo $project['id']; ?>)" class="btn-action-icon btn-action-delete" title="删除项目">
@@ -152,6 +175,18 @@ require dirname(__DIR__) . '/views/admin/header.php';
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-2">项目名称</label>
                 <input type="text" name="name" class="w-full border border-gray-300 rounded-lg px-3 py-2" required placeholder="请输入项目名称">
+            </div>
+            <div class="mb-5 bg-gray-50 border border-gray-200 rounded-lg p-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-medium text-gray-800">项目状态（启用/禁用）</div>
+                        <div class="text-xs text-gray-500 mt-0.5">控制项目是否开放，禁用后用户端抽奖首页不可见</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" name="status" value="1" checked class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                    </label>
+                </div>
             </div>
             <div class="mb-5 bg-gray-50 border border-gray-200 rounded-lg p-3">
                 <div class="flex items-center justify-between">
@@ -191,6 +226,18 @@ require dirname(__DIR__) . '/views/admin/header.php';
             <div class="mb-5 bg-gray-50 border border-gray-200 rounded-lg p-3">
                 <div class="flex items-center justify-between">
                     <div>
+                        <div class="text-sm font-medium text-gray-800">项目状态（启用/禁用）</div>
+                        <div class="text-xs text-gray-500 mt-0.5">控制项目是否开放，禁用后用户端抽奖首页不可见</div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" name="status" id="edit-project-status" value="1" class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                    </label>
+                </div>
+            </div>
+            <div class="mb-5 bg-gray-50 border border-gray-200 rounded-lg p-3">
+                <div class="flex items-center justify-between">
+                    <div>
                         <div class="text-sm font-medium text-gray-800">前端显示奖品等级</div>
                         <div class="text-xs text-gray-500 mt-0.5">控制大转盘扇区和奖品卡片上的特等奖/一等奖等标签</div>
                     </div>
@@ -213,10 +260,12 @@ require dirname(__DIR__) . '/views/admin/header.php';
 </div>
 
 <script>
-function editProject(id, name, showLevel) {
+function editProject(id, name, showLevel, status) {
     document.getElementById('edit-project-id').value = id;
     document.getElementById('edit-project-name').value = name;
     document.getElementById('edit-project-show-level').checked = (parseInt(showLevel) === 1);
+    const statusEl = document.getElementById('edit-project-status');
+    if (statusEl) statusEl.checked = (status === undefined || parseInt(status) === 1);
     showModal('edit-project-modal');
 }
 

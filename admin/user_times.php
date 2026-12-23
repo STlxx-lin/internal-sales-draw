@@ -22,32 +22,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$user_id || !$project_id) {
                     throw new Exception('用户和项目不能为空');
                 }
-                if ($times < 0) {
-                    throw new Exception('抽奖次数不能为负数');
-                }
-                
                 $pdo->beginTransaction();
-                $stmt = $pdo->prepare("SELECT * FROM user_project_times WHERE user_id = ? AND project_id = ?");
+                $stmt = $pdo->prepare("SELECT * FROM user_project_times WHERE user_id = ? AND project_id = ? FOR UPDATE");
                 $stmt->execute([$user_id, $project_id]);
                 $existing = $stmt->fetch();
                 
                 if ($existing) {
+                    $new_total = max(0, (int)$existing['total_times'] + $times);
+                    $new_remaining = max(0, (int)$existing['remaining_times'] + $times);
                     $stmt = $pdo->prepare("UPDATE user_project_times SET total_times = ?, remaining_times = ?, is_visible = ? WHERE user_id = ? AND project_id = ?");
-                    $stmt->execute([$times, $times, $is_visible, $user_id, $project_id]);
+                    $stmt->execute([$new_total, $new_remaining, $is_visible, $user_id, $project_id]);
                 } else {
+                    $init_total = max(0, $times);
+                    $init_remaining = max(0, $times);
                     $stmt = $pdo->prepare("INSERT INTO user_project_times (user_id, project_id, total_times, remaining_times, is_visible) VALUES (?, ?, ?, ?, ?)");
-                    $stmt->execute([$user_id, $project_id, $times, $times, $is_visible]);
+                    $stmt->execute([$user_id, $project_id, $init_total, $init_remaining, $is_visible]);
                 }
 
                 // 写入数据库分配记录表
-                $log_stmt = $pdo->prepare("INSERT INTO user_times_logs (user_id, project_id, times, action, operator, ip_address) VALUES (?, ?, ?, '单人分配', ?, ?)");
-                $operator = $_SESSION['admin_username'] ?? 'admin';
-                $client_ip = $_SERVER['REMOTE_ADDR'] ?? '';
-                $log_stmt->execute([$user_id, $project_id, $times, $operator, $client_ip]);
+                if ($times != 0) {
+                    $action_name = $times > 0 ? '单人分配' : '单人核减';
+                    $log_stmt = $pdo->prepare("INSERT INTO user_times_logs (user_id, project_id, times, action, operator, ip_address) VALUES (?, ?, ?, ?, ?, ?)");
+                    $operator = $_SESSION['admin_username'] ?? 'admin';
+                    $client_ip = $_SERVER['REMOTE_ADDR'] ?? '';
+                    $log_stmt->execute([$user_id, $project_id, $times, $action_name, $operator, $client_ip]);
+                }
                 $pdo->commit();
 
                 logAdminAction('set_user_times', '成功', ['user_id' => $user_id, 'project_id' => $project_id, 'times' => $times, 'is_visible' => $is_visible], $admin_log_file);
-                header('Location: user_times.php?project_id=' . $project_id . '&msg=' . urlencode('次数分配成功'));
+                $msg = $times < 0 ? '次数核减成功' : '次数分配成功';
+                header('Location: user_times.php?project_id=' . $project_id . '&msg=' . urlencode($msg));
                 exit;
 
             case 'batch_set_user_times':
@@ -57,33 +61,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $is_visible = isset($_POST['is_visible']) ? (int)$_POST['is_visible'] : 1;
                 
                 if (!$project_id) throw new Exception('项目不能为空');
-                if ($times < 0) throw new Exception('抽奖次数不能为负数');
                 if (empty($user_ids)) throw new Exception('请至少选择一个用户');
                 
                 $pdo->beginTransaction();
-                $log_stmt = $pdo->prepare("INSERT INTO user_times_logs (user_id, project_id, times, action, operator, ip_address) VALUES (?, ?, ?, '批量分配', ?, ?)");
+                $action_name = $times > 0 ? '批量分配' : '批量核减';
+                $log_stmt = $pdo->prepare("INSERT INTO user_times_logs (user_id, project_id, times, action, operator, ip_address) VALUES (?, ?, ?, ?, ?, ?)");
                 $operator = $_SESSION['admin_username'] ?? 'admin';
                 $client_ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
                 foreach ($user_ids as $uid) {
                     $uid = (int)$uid;
-                    $stmt = $pdo->prepare("SELECT * FROM user_project_times WHERE user_id = ? AND project_id = ?");
+                    $stmt = $pdo->prepare("SELECT * FROM user_project_times WHERE user_id = ? AND project_id = ? FOR UPDATE");
                     $stmt->execute([$uid, $project_id]);
                     $existing = $stmt->fetch();
                     if ($existing) {
+                        $new_total = max(0, (int)$existing['total_times'] + $times);
+                        $new_remaining = max(0, (int)$existing['remaining_times'] + $times);
                         $stmt = $pdo->prepare("UPDATE user_project_times SET total_times = ?, remaining_times = ?, is_visible = ? WHERE user_id = ? AND project_id = ?");
-                        $stmt->execute([$times, $times, $is_visible, $uid, $project_id]);
+                        $stmt->execute([$new_total, $new_remaining, $is_visible, $uid, $project_id]);
                     } else {
+                        $init_total = max(0, $times);
+                        $init_remaining = max(0, $times);
                         $stmt = $pdo->prepare("INSERT INTO user_project_times (user_id, project_id, total_times, remaining_times, is_visible) VALUES (?, ?, ?, ?, ?)");
-                        $stmt->execute([$uid, $project_id, $times, $times, $is_visible]);
+                        $stmt->execute([$uid, $project_id, $init_total, $init_remaining, $is_visible]);
                     }
 
                     // 写入数据库分配记录表
-                    $log_stmt->execute([$uid, $project_id, $times, $operator, $client_ip]);
+                    if ($times != 0) {
+                        $log_stmt->execute([$uid, $project_id, $times, $action_name, $operator, $client_ip]);
+                    }
                 }
                 $pdo->commit();
                 logAdminAction('batch_set_user_times', '成功', ['project_id' => $project_id, 'times' => $times, 'user_ids' => $user_ids, 'is_visible' => $is_visible], $admin_log_file);
-                header('Location: user_times.php?project_id=' . $project_id . '&msg=' . urlencode('批量分配成功'));
+                $msg = $times < 0 ? '批量核减成功' : '批量分配成功';
+                header('Location: user_times.php?project_id=' . $project_id . '&msg=' . urlencode($msg));
                 exit;
 
             case 'get_user_times':
@@ -116,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="user-action-group">
-                                <button type="button" onclick="editUserTimes(<?php echo $upt['user_id']; ?>, <?php echo $pid; ?>, <?php echo $upt['remaining_times']; ?>, <?php echo $upt['is_visible']; ?>)" class="btn-action-icon btn-action-edit" title="编辑次数">
+                                <button type="button" onclick="editUserTimes(<?php echo $upt['user_id']; ?>, <?php echo $pid; ?>, <?php echo $upt['total_times']; ?>, <?php echo $upt['remaining_times']; ?>, <?php echo $upt['is_visible']; ?>, '<?php echo htmlspecialchars(addslashes($upt['user_name'])); ?>')" class="btn-action-icon btn-action-edit" title="调整次数">
                                     <i class="fa fa-pencil-square-o"></i>
                                 </button>
                             </div>
@@ -236,7 +247,7 @@ require dirname(__DIR__) . '/views/admin/header.php';
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <div class="user-action-group">
-                            <button type="button" onclick="editUserTimes(<?php echo $upt['user_id']; ?>, <?php echo $selected_project_id; ?>, <?php echo $upt['remaining_times']; ?>, <?php echo $upt['is_visible']; ?>)" class="btn-action-icon btn-action-edit" title="编辑次数">
+                            <button type="button" onclick="editUserTimes(<?php echo $upt['user_id']; ?>, <?php echo $selected_project_id; ?>, <?php echo $upt['total_times']; ?>, <?php echo $upt['remaining_times']; ?>, <?php echo $upt['is_visible']; ?>, '<?php echo htmlspecialchars(addslashes($upt['user_name'])); ?>')" class="btn-action-icon btn-action-edit" title="调整次数">
                                 <i class="fa fa-pencil-square-o"></i>
                             </button>
                         </div>
@@ -265,12 +276,13 @@ require dirname(__DIR__) . '/views/admin/header.php';
                 </select>
             </div>
             <div class="mb-4">
-                <label class="block text-sm font-medium text-gray-700 mb-2">抽奖次数</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">分配/调整抽奖次数（可输入负数减少）</label>
                 <div class="flex items-center space-x-2">
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('set-times-input', -1)">-</button>
-                    <input type="number" id="set-times-input" name="times" min="0" value="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
+                    <input type="number" id="set-times-input" name="times" value="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('set-times-input', 1)">+</button>
                 </div>
+                <p class="text-xs text-gray-400 mt-1">正数将累加增加，负数将核减减少（最低减至0）</p>
             </div>
             <div class="mb-4">
                 <label class="flex items-center">
@@ -286,21 +298,26 @@ require dirname(__DIR__) . '/views/admin/header.php';
     </div>
 </div>
 
-<!-- 编辑次数模态框 -->
+<!-- 调整次数模态框 -->
 <div id="edit-times-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 hidden flex items-center justify-center z-50">
     <div class="bg-white rounded-lg p-6 w-full max-w-md">
-        <h3 class="text-lg font-bold mb-4 text-gray-800">编辑抽奖次数</h3>
+        <h3 class="text-lg font-bold mb-4 text-gray-800">调整抽奖次数</h3>
         <form method="POST" action="user_times.php?project_id=<?php echo $selected_project_id; ?>">
             <input type="hidden" name="action" value="set_user_times">
             <input type="hidden" name="user_id" id="edit-times-user-id">
             <input type="hidden" name="project_id" id="edit-times-project-id">
+            <div class="mb-4 p-3 bg-gray-50 rounded-lg text-sm text-gray-600">
+                <div>用户姓名：<span id="edit-times-user-name" class="font-medium text-gray-800"></span></div>
+                <div class="mt-1">当前总次数：<span id="edit-times-current-total" class="font-semibold text-gray-700">0</span> 次，剩余次数：<span id="edit-times-current-remaining" class="font-semibold text-teal-800">0</span> 次</div>
+            </div>
             <div class="mb-4">
-                <label class="block text-sm font-medium text-gray-700 mb-2">抽奖次数</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">调整抽奖次数（正数增加，负数减少）</label>
                 <div class="flex items-center space-x-2">
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('edit-times-input', -1)">-</button>
-                    <input type="number" id="edit-times-input" name="times" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
+                    <input type="number" id="edit-times-input" name="times" value="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('edit-times-input', 1)">+</button>
                 </div>
+                <p class="text-xs text-gray-400 mt-1">将在用户当前总次数与剩余次数基础上调整（最低减至0）</p>
             </div>
             <div class="mb-4">
                 <label class="flex items-center">
@@ -310,7 +327,7 @@ require dirname(__DIR__) . '/views/admin/header.php';
             </div>
             <div class="flex justify-end space-x-3">
                 <button type="button" onclick="hideModal('edit-times-modal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
-                <button type="submit" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">更新</button>
+                <button type="submit" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">确认调整</button>
             </div>
         </form>
     </div>
@@ -339,12 +356,13 @@ require dirname(__DIR__) . '/views/admin/header.php';
                 </div>
             </div>
             <div class="mb-4">
-                <label class="block text-sm font-medium text-gray-700 mb-2">为选中用户统一设置次数</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">为选中用户批量调整次数（正数增加，负数减少）</label>
                 <div class="flex items-center space-x-2">
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('batch-times-input', -1)">-</button>
-                    <input type="number" id="batch-times-input" name="times" min="0" value="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
+                    <input type="number" id="batch-times-input" name="times" value="1" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-center" required>
                     <button type="button" class="px-3 py-2 border rounded" onclick="incrementTimes('batch-times-input', 1)">+</button>
                 </div>
+                <p class="text-xs text-gray-400 mt-1">正数将累加增加，负数将核减减少（最低减至0）</p>
             </div>
             <div class="mb-4">
                 <label class="flex items-center">
@@ -354,17 +372,23 @@ require dirname(__DIR__) . '/views/admin/header.php';
             </div>
             <div class="flex justify-end space-x-3">
                 <button type="button" onclick="hideModal('batch-set-times-modal')" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">取消</button>
-                <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">批量设置</button>
+                <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">批量分配</button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-function editUserTimes(userId, projectId, remainingTimes, isVisible) {
+function editUserTimes(userId, projectId, totalTimes, remainingTimes, isVisible, userName) {
     document.getElementById('edit-times-user-id').value = userId;
     document.getElementById('edit-times-project-id').value = projectId;
-    document.getElementById('edit-times-input').value = remainingTimes;
+    const nameEl = document.getElementById('edit-times-user-name');
+    if (nameEl) nameEl.textContent = userName || '';
+    const totalEl = document.getElementById('edit-times-current-total');
+    if (totalEl) totalEl.textContent = totalTimes ?? 0;
+    const remainingEl = document.getElementById('edit-times-current-remaining');
+    if (remainingEl) remainingEl.textContent = remainingTimes ?? 0;
+    document.getElementById('edit-times-input').value = 1;
     document.getElementById('edit-times-visible').checked = (isVisible == 1);
     showModal('edit-times-modal');
 }
@@ -373,7 +397,7 @@ function incrementTimes(inputId, delta) {
     const input = document.getElementById(inputId);
     if (!input) return;
     const current = parseInt(input.value || '0', 10);
-    input.value = Math.max(0, (Number.isNaN(current) ? 0 : current) + delta);
+    input.value = (Number.isNaN(current) ? 0 : current) + delta;
     input.focus();
 }
 
