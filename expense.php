@@ -31,10 +31,14 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
             <link rel="stylesheet" href="assets/css/admin.css">
         </head>
         <body class="min-h-screen flex items-center justify-center">
-            <div class="bg-white p-8 rounded-lg shadow-md w-96">
-                <h1 class="text-2xl font-bold text-center mb-6">报销管理登录</h1>
+            <div class="bg-white p-8 rounded-lg shadow-md w-96 border border-gray-200">
+                <div class="text-center mb-6">
+                    <span class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-teal-50 text-teal-700 mb-3"><i class="fa fa-money text-xl"></i></span>
+                    <h1 class="text-2xl font-bold text-center text-gray-800">报销管理登录</h1>
+                    <p class="text-xs text-gray-500 mt-1">使用管理员密码进入报销工作台</p>
+                </div>
                 <?php if (isset($login_error)): ?>
-                    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-sm" role="alert">
                         <?= htmlspecialchars($login_error) ?>
                     </div>
                 <?php endif; ?>
@@ -42,14 +46,14 @@ if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== tru
                     <div class="mb-4">
                         <label class="block text-gray-700 text-sm font-bold mb-2" for="password">管理员密码</label>
                         <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                               id="password" name="password" type="password" placeholder="请输入管理员密码" required>
+                               id="password" name="password" type="password" placeholder="请输入管理员密码" required autofocus>
                     </div>
-                    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full" type="submit">登录</button>
+                    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full transition" type="submit">登录</button>
                 </form>
                 <div class="mt-4 text-center">
-                    <a href="index.php" class="text-blue-500 hover:text-blue-700">返回首页</a>
-                    <span class="mx-2">|</span>
-                    <a href="admin.php" class="text-blue-500 hover:text-blue-700">管理后台</a>
+                    <a href="index.php" class="text-teal-700 hover:underline text-sm">返回抽奖首页</a>
+                    <span class="mx-2 text-gray-400">|</span>
+                    <a href="admin.php" class="text-teal-700 hover:underline text-sm">管理后台</a>
                 </div>
             </div>
         </body>
@@ -272,89 +276,73 @@ function get_editable_date($record) {
     return date('Y-m-d H:i', expenseEditableFrom($record));
 }
 ?>
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>报销管理 - <?php echo SITE_NAME; ?></title>
-    <link rel="stylesheet" href="font-awesome-4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="assets/css/fa-aliases.css">
-    <link rel="stylesheet" href="assets/css/ui.css">
-    <link rel="stylesheet" href="assets/css/admin.css">
-</head>
-<body class="expense-page">
-    <div class="container mx-auto px-4 py-8">
-        <!-- 头部 -->
-        <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
-            <div class="flex justify-between items-center flex-wrap gap-3">
-                <h1 class="text-3xl font-bold text-gray-800">
-                    <i class="fa fa-cog text-blue-500 mr-2"></i>
-                    管理后台
-                </h1>
-                <div class="flex space-x-3">
-                    <button onclick="showModal('add-modal')" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition">
-                        <i class="fa fa-plus mr-2"></i>新增报销记录
-                    </button>
-                    <a href="index.php" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
-                        <i class="fa fa-home mr-2"></i>返回首页
-                    </a>
-                </div>
-            </div>
-        </div>
+<?php
+// 接入后台统一外壳：侧边栏、顶栏由 views/admin/header.php 输出
+$expense_message = $message;
+$expense_error = $error;
+$message = '';
+$error = '';
+$active_tab = 'expense';
+$page_title = '报销管理';
+$base_prefix = ''; // 站点根目录页面：使用根相对资源路径与 admin/ 导航前缀
+require __DIR__ . '/views/admin/header.php';
+?>
 
-        <!-- 标签页导航 -->
-        <div class="bg-white rounded-lg shadow-lg mb-8">
-            <div class="border-b border-gray-200">
-                <nav class="-mb-px flex space-x-8 px-6" style="white-space:nowrap">
-                    <button onclick="window.location.href='admin/projects.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-project-diagram mr-2"></i>项目管理
-                    </button>
-                    <button onclick="window.location.href='admin/prizes.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-gift mr-2"></i>奖品管理
-                    </button>
-                    <button onclick="window.location.href='admin/users.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-users mr-2"></i>用户管理
-                    </button>
-                    <button onclick="window.location.href='admin/user_times.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-clock mr-2"></i>次数分配
-                    </button>
-                    <button onclick="window.location.href='admin/lottery_records.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-history mr-2"></i>抽奖记录
-                    </button>
-                    <button onclick="window.location.href='expense.php'" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600">
-                        <i class="fa fa-money-bill-wave mr-2"></i>报销管理
-                    </button>
-                    <button onclick="logoutAdmin()" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
-                        <i class="fa fa-sign-out-alt mr-2"></i>退出登录
-                    </button>
-                </nav>
-            </div>
-        </div>
+<div class="record-toolbar">
+    <div>
+        <h2 class="text-xl font-bold text-gray-800">报销管理</h2>
+        <p class="text-xs text-gray-500 mt-1">查看、审批与追溯每一笔抽奖活动报销，支持按项目、状态、日期与金额筛选。</p>
+    </div>
+    <div class="record-controls">
+        <button type="button" onclick="showModal('add-modal')" class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition flex items-center">
+            <i class="fa fa-plus mr-2"></i>新增报销记录
+        </button>
+        <a href="index.php" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition flex items-center">
+            <i class="fa fa-home mr-2"></i>返回首页
+        </a>
+    </div>
+</div>
 
-        <!-- 消息提示 -->
-        <?php if ($message): ?>
-            <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6" id="message-banner">
-                <i class="fa fa-check-circle mr-2"></i>
-                <?php echo htmlspecialchars($message); ?>
-                <button onclick="this.parentElement.remove()" class="float-right"><i class="fa fa-times"></i></button>
-            </div>
-        <?php endif; ?>
-        <?php if ($error): ?>
-            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6" id="error-banner">
-                <i class="fa fa-exclamation-circle mr-2"></i>
-                <?php echo htmlspecialchars($error); ?>
-                <button onclick="this.parentElement.remove()" class="float-right"><i class="fa fa-times"></i></button>
-            </div>
-        <?php endif; ?>
+<?php if ($expense_message): ?>
+    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-6 flex items-start justify-between gap-3" id="message-banner" role="status">
+        <span><i class="fa fa-check-circle mr-2"></i><?php echo htmlspecialchars($expense_message); ?></span>
+        <button type="button" onclick="this.parentElement.remove()" aria-label="关闭提示"><i class="fa fa-times"></i></button>
+    </div>
+<?php endif; ?>
+<?php if ($expense_error): ?>
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6 flex items-start justify-between gap-3" id="error-banner" role="alert">
+        <span><i class="fa fa-exclamation-circle mr-2"></i><?php echo htmlspecialchars($expense_error); ?></span>
+        <button type="button" onclick="this.parentElement.remove()" aria-label="关闭提示"><i class="fa fa-times"></i></button>
+    </div>
+<?php endif; ?>
 
-        <!-- 筛选区域 -->
-        <div class="bg-white rounded-lg shadow-lg p-6 mb-8">
-            <div class="flex justify-between items-center mb-4">
-                <h3 class="text-lg font-bold text-gray-700"><i class="fa fa-filter mr-2 text-blue-500"></i>筛选条件</h3>
-                <a href="expense.php" class="text-sm text-blue-500 hover:text-blue-700"><i class="fa fa-refresh mr-1"></i>清除筛选</a>
-            </div>
-            <form method="GET" action="expense.php" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- 数据统计概览 -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-gray-500">总记录数</div>
+        <div class="text-2xl font-bold text-gray-800 mt-1"><?php echo $total_records; ?></div>
+    </div>
+    <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-gray-500">待审批</div>
+        <div class="text-2xl font-bold text-yellow-600 mt-1"><?php echo (int)$expense_stats['pending']; ?></div>
+    </div>
+    <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-gray-500">已通过</div>
+        <div class="text-2xl font-bold text-green-600 mt-1"><?php echo (int)$expense_stats['approved']; ?></div>
+    </div>
+    <div class="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <div class="text-xs text-gray-500">当前筛选报销总额</div>
+        <div class="text-2xl font-bold text-rose-600 mt-1"><?php echo '¥' . number_format($expense_stats['amount'], 2); ?></div>
+    </div>
+</div>
+
+<!-- 筛选区域 -->
+<div class="bg-white border border-gray-200 rounded-xl p-5 mb-6">
+    <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+        <h3 class="text-base font-bold text-gray-800"><i class="fa fa-filter mr-2 text-teal-600"></i>筛选条件</h3>
+        <a href="expense.php" class="text-sm text-teal-600 hover:underline"><i class="fa fa-refresh mr-1"></i>清除筛选</a>
+    </div>
+    <form method="GET" action="expense.php" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- 关键词搜索 -->
                 <div>
                     <label class="block text-xs text-gray-500 mb-1">关键词搜索</label>
@@ -409,50 +397,17 @@ function get_editable_date($record) {
                         <option value="id" <?php echo $sort_field === 'id' ? 'selected' : ''; ?>>记录ID</option>
                     </select>
                 </div>
-                <div class="flex items-end space-x-2">
+                <div class="flex items-end gap-2">
                     <button type="submit" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition text-sm">
                         <i class="fa fa-search mr-1"></i>查询
                     </button>
                 </div>
             </form>
-        </div>
+</div>
 
-        <!-- 数据统计概览 -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-            <div class="bg-white rounded-lg shadow p-4 text-center">
-                <div class="text-sm text-gray-500">总记录数</div>
-                <div class="text-2xl font-bold text-blue-600"><?php echo $total_records; ?></div>
-            </div>
-            <div class="bg-white rounded-lg shadow p-4 text-center">
-                <div class="text-sm text-gray-500">待审批</div>
-                <div class="text-2xl font-bold text-yellow-600">
-                    <?php
-                    echo (int)$expense_stats['pending'];
-                    ?>
-                </div>
-            </div>
-            <div class="bg-white rounded-lg shadow p-4 text-center">
-                <div class="text-sm text-gray-500">已通过</div>
-                <div class="text-2xl font-bold text-green-600">
-                    <?php
-                    echo (int)$expense_stats['approved'];
-                    ?>
-                </div>
-            </div>
-            <div class="bg-white rounded-lg shadow p-4 text-center">
-                <div class="text-sm text-gray-500">当前筛选报销总额</div>
-                <div class="text-2xl font-bold text-red-600">
-                    <?php
-                    echo '¥' . number_format($expense_stats['amount'], 2);
-                    ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- 报销记录列表 -->
-        <div class="bg-white rounded-lg shadow-lg overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
+<!-- 报销记录列表 -->
+<div class="overflow-x-auto">
+<table class="w-full text-sm text-left expense-table">
                     <thead class="text-xs text-gray-700 uppercase bg-gray-50">
                         <tr>
                             <th class="px-4 py-3">ID</th>
@@ -496,14 +451,14 @@ function get_editable_date($record) {
                             <?php foreach ($expenses as $exp): ?>
                             <tr class="bg-white border-b hover:bg-gray-50 transition">
                                 <td class="px-4 py-3"><?php echo $exp['id']; ?></td>
-                                <td class="px-4 py-3 font-medium">
+                                <td class="px-4 py-3 expense-name">
                                     <?php echo htmlspecialchars($exp['expense_name']); ?>
                                     <?php if ($exp['attachment']): ?>
-                                        <a href="<?php echo htmlspecialchars($exp['attachment']); ?>" target="_blank" class="text-blue-500 ml-1" title="查看附件"><i class="fa fa-paperclip"></i></a>
+                                        <a href="<?php echo htmlspecialchars($exp['attachment']); ?>" target="_blank" class="expense-attach" title="查看附件" aria-label="查看附件"><i class="fa fa-paperclip"></i></a>
                                     <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3 text-gray-600"><?php echo htmlspecialchars($exp['project_name'] ?? '—'); ?></td>
-                                <td class="px-4 py-3 font-semibold text-red-600">¥<?php echo number_format($exp['amount'], 2); ?></td>
+                                <td class="px-4 py-3 expense-amount">¥<?php echo number_format($exp['amount'], 2); ?></td>
                                 <td class="px-4 py-3">
                                     <?php
                                     $status_map = [
@@ -513,7 +468,7 @@ function get_editable_date($record) {
                                     ];
                                     $s = $status_map[$exp['status']] ?? ['bg-gray-100 text-gray-800', $exp['status']];
                                     ?>
-                                    <span class="px-2 py-1 text-xs rounded-full <?php echo $s[0]; ?>"><?php echo $s[1]; ?></span>
+                                    <span class="expense-badge <?php echo $s[0]; ?>"><?php echo $s[1]; ?></span>
                                 </td>
                                 <td class="px-4 py-3"><?php echo htmlspecialchars($exp['applicant']); ?></td>
                                 <td class="px-4 py-3 text-gray-600"><?php echo htmlspecialchars($exp['approver'] ?? '—'); ?></td>
@@ -521,35 +476,37 @@ function get_editable_date($record) {
                                 <td class="px-4 py-3">
                                     <?php $editable_date = get_editable_date($exp); ?>
                                     <?php if (can_edit($exp)): ?>
-                                        <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-700" title="现在可以编辑">可编辑</span>
+                                        <span class="expense-badge bg-green-100 text-green-700" title="现在可以编辑">可编辑</span>
                                     <?php elseif ($exp['status'] === 'approved' || !empty($exp['is_used'])): ?>
-                                        <span class="text-gray-500">已完成，不可编辑</span>
+                                        <span class="expense-tip">已完成，不可编辑</span>
                                     <?php else: ?>
-                                        <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-500" title="需等到 <?php echo $editable_date; ?> 之后"><?php echo $editable_date; ?>起</span>
+                                        <span class="expense-badge bg-gray-100 text-gray-500" title="需等到 <?php echo $editable_date; ?> 之后"><?php echo $editable_date; ?>起</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex space-x-2">
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    <div class="user-action-group">
                                         <?php if (can_edit($exp)): ?>
-                                            <button onclick="openEdit(<?php echo (int)$exp['id']; ?>, <?php echo htmlspecialchars(json_encode($exp['expense_name']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($exp['amount']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($exp['reason'] ?? ''), ENT_QUOTES); ?>)" class="text-blue-600 hover:text-blue-900" title="编辑">
+                                            <button type="button" onclick="openEdit(<?php echo (int)$exp['id']; ?>, <?php echo htmlspecialchars(json_encode($exp['expense_name']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($exp['amount']), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($exp['reason'] ?? ''), ENT_QUOTES); ?>)" class="btn-action-icon btn-action-edit" title="编辑" aria-label="编辑报销记录">
                                                 <i class="fa fa-edit"></i>
                                             </button>
                                         <?php else: ?>
-                                            <span class="text-gray-300 cursor-not-allowed" title="暂不可编辑"><i class="fa fa-edit"></i></span>
+                                            <button type="button" class="btn-action-icon" title="暂不可编辑" aria-label="暂不可编辑" disabled>
+                                                <i class="fa fa-edit"></i>
+                                            </button>
                                         <?php endif; ?>
-                                        <button onclick="viewHistory(<?php echo $exp['id']; ?>)" class="text-purple-600 hover:text-purple-900" title="修改历史">
+                                        <button type="button" onclick="viewHistory(<?php echo $exp['id']; ?>)" class="btn-action-icon btn-action-history" title="修改历史" aria-label="查看修改历史">
                                             <i class="fa fa-history"></i>
                                         </button>
                                         <?php if ($exp['status'] === 'pending'): ?>
-                                        <button onclick="openApprove(<?php echo $exp['id']; ?>, 'approved')" class="text-green-600 hover:text-green-900" title="通过">
+                                        <button type="button" onclick="openApprove(<?php echo $exp['id']; ?>, 'approved')" class="btn-action-icon btn-action-approve" title="通过" aria-label="审批通过">
                                             <i class="fa fa-check-circle"></i>
                                         </button>
-                                        <button onclick="openApprove(<?php echo $exp['id']; ?>, 'rejected')" class="text-red-600 hover:text-red-900" title="拒绝">
+                                        <button type="button" onclick="openApprove(<?php echo $exp['id']; ?>, 'rejected')" class="btn-action-icon btn-action-delete" title="拒绝" aria-label="审批拒绝">
                                             <i class="fa fa-times-circle"></i>
                                         </button>
                                         <?php endif; ?>
                                         <?php if ($exp['status'] !== 'approved' && empty($exp['is_used'])): ?>
-                                        <button onclick="deleteExpense(<?php echo $exp['id']; ?>)" class="text-gray-600 hover:text-gray-900" title="删除">
+                                        <button type="button" onclick="deleteExpense(<?php echo $exp['id']; ?>)" class="btn-action-icon" title="删除" aria-label="删除报销记录">
                                             <i class="fa fa-trash"></i>
                                         </button>
                                         <?php endif; ?>
@@ -560,37 +517,33 @@ function get_editable_date($record) {
                         <?php endif; ?>
                     </tbody>
                 </table>
-            </div>
+</div>
+<?php if ($total_pages > 1): ?>
+<div class="flex flex-wrap justify-center items-center gap-2 py-5">
+    <?php if ($page > 1): ?>
+        <a href="<?php echo build_filter_url(['page' => $page - 1]); ?>" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-50" aria-label="上一页">
+            <i class="fa fa-chevron-left"></i>
+        </a>
+    <?php endif; ?>
+    <?php
+    $start = max(1, $page - 2);
+    $end = min($total_pages, $page + 2);
+    for ($i = $start; $i <= $end; $i++):
+    ?>
+        <a href="<?php echo build_filter_url(['page' => $i]); ?>" class="px-3 py-2 text-sm <?php echo $i == $page ? 'bg-blue-500 text-white font-bold' : 'bg-white text-gray-700 hover:bg-gray-50'; ?> border border-gray-300 rounded-lg"<?php echo $i == $page ? ' aria-current="page"' : ''; ?>>
+            <?php echo $i; ?>
+        </a>
+    <?php endfor; ?>
+    <?php if ($page < $total_pages): ?>
+        <a href="<?php echo build_filter_url(['page' => $page + 1]); ?>" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-50" aria-label="下一页">
+            <i class="fa fa-chevron-right"></i>
+        </a>
+    <?php endif; ?>
+    <span class="text-sm text-gray-500 ml-4">共 <?php echo $total_records; ?> 条 / <?php echo $total_pages; ?> 页</span>
+</div>
+<?php endif; ?>
 
-            <!-- 分页 -->
-            <?php if ($total_pages > 1): ?>
-            <div class="flex justify-center items-center py-4 border-t border-gray-200 space-x-1">
-                <?php if ($page > 1): ?>
-                    <a href="<?php echo build_filter_url(['page' => $page - 1]); ?>" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fa fa-chevron-left"></i>
-                    </a>
-                <?php endif; ?>
-                <?php
-                $start = max(1, $page - 2);
-                $end = min($total_pages, $page + 2);
-                for ($i = $start; $i <= $end; $i++):
-                ?>
-                    <a href="<?php echo build_filter_url(['page' => $i]); ?>" class="px-3 py-2 text-sm <?php echo $i == $page ? 'bg-blue-500 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'; ?> border border-gray-300 rounded-lg">
-                        <?php echo $i; ?>
-                    </a>
-                <?php endfor; ?>
-                <?php if ($page < $total_pages): ?>
-                    <a href="<?php echo build_filter_url(['page' => $page + 1]); ?>" class="px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fa fa-chevron-right"></i>
-                    </a>
-                <?php endif; ?>
-                <span class="text-sm text-gray-500 ml-4">共 <?php echo $total_records; ?> 条 / <?php echo $total_pages; ?> 页</span>
-            </div>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <!-- ============ 模态框 ============ -->
+<!-- ============ 模态框 ============ -->
 
     <!-- 新增报销记录 -->
     <div id="add-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 hidden flex items-center justify-center z-50">
@@ -732,32 +685,26 @@ function get_editable_date($record) {
     </div>
 
     <script>
-    // 模态框控制
-    function showModal(id) { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
-    function hideModal(id) { document.getElementById(id).classList.add('hidden'); document.body.style.overflow = ''; }
+    // 弹窗控制兜底：views/admin/footer.php 会在页面末尾覆盖为统一实现
+    if (typeof window.showModal !== 'function') {
+        window.showModal = function(id) {
+            const modal = document.getElementById(id);
+            if (modal) { modal.classList.remove('hidden'); document.body.style.overflow = 'hidden'; }
+        };
+    }
+    if (typeof window.hideModal !== 'function') {
+        window.hideModal = function(id) {
+            const modal = document.getElementById(id);
+            if (modal) { modal.classList.add('hidden'); document.body.style.overflow = ''; }
+        };
+    }
 
-    // 点击遮罩关闭
+    // 点击遮罩关闭（showModal/hideModal 由 views/admin/footer.php 提供）
     document.querySelectorAll('.modal').forEach(modal => {
         modal.addEventListener('click', function(e) {
             if (e.target === this) hideModal(this.id);
         });
     });
-
-    // 退出登录
-    function logoutAdmin() {
-        if (confirm('确定要退出登录吗？')) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = 'admin.php';
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'action';
-            input.value = 'logout';
-            form.appendChild(input);
-            document.body.appendChild(form);
-            form.submit();
-        }
-    }
 
     // 打开编辑模态框
     function openEdit(id, name, amount, reason) {
@@ -910,7 +857,7 @@ function get_editable_date($record) {
         });
     });
 
-    <?php if ($error !== '' && in_array($action, ['add', 'edit'], true)): ?>
+    <?php if ($expense_error !== '' && in_array($action, ['add', 'edit'], true)): ?>
     // Keep entered values after validation failure; browsers require reselecting files.
     const failedAction = <?php echo json_encode($action); ?>;
     const failedValues = <?php echo json_encode(array_intersect_key($_POST, array_flip(['id', 'project_id', 'expense_name', 'amount', 'reason', 'applicant', 'status', 'edit_reason'])), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
@@ -923,7 +870,7 @@ function get_editable_date($record) {
     const validationMessage = document.createElement('p');
     validationMessage.className = 'mb-3 text-sm text-red-600';
     validationMessage.setAttribute('role', 'alert');
-    validationMessage.textContent = <?php echo json_encode($error . '；如需附件，请重新选择。', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    validationMessage.textContent = <?php echo json_encode($expense_error . '；如需附件，请重新选择。', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     failedForm.prepend(validationMessage);
     showModal(failedAction + '-modal');
     <?php endif; ?>
@@ -936,5 +883,5 @@ function get_editable_date($record) {
         if (errBanner) errBanner.style.display = 'none';
     }, 5000);
     </script>
-</body>
-</html>
+
+<?php require __DIR__ . '/views/admin/footer.php'; ?>

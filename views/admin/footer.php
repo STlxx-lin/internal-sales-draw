@@ -30,6 +30,7 @@
         const modal = document.getElementById(modalId);
         if (modal) {
             modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
         }
     }
 
@@ -37,6 +38,9 @@
         const modal = document.getElementById(modalId);
         if (modal) {
             modal.classList.add('hidden');
+            if (!document.querySelector('.modal:not(.hidden)')) {
+                document.body.style.overflow = '';
+            }
             const dialog = modal.querySelector('.bg-white');
             if (dialog && typeof dialog.resetPosition === 'function') {
                 dialog.resetPosition();

@@ -2,14 +2,28 @@
 // views/admin/header.php - 后台统一公共头部与侧边栏
 /**
  * 接收参数:
- * $active_tab: 'dashboard' | 'projects' | 'prizes' | 'users' | 'user-times' | 'records'
+ * $active_tab: 'dashboard' | 'projects' | 'prizes' | 'users' | 'user-times' | 'records' | 'expense' | 'settings'
  * $page_title: 页面标题文本（可选）
  * $message: 成功提示信息（可选）
  * $error: 错误提示信息（可选）
  * $record_summary: 报销概览数据（可选）
+ * $base_prefix: 页面相对后台目录的根前缀；后台子页留空，站点根目录页面（如 expense.php）传空字符串。
+ *              后台子页默认前缀为 '../'，根目录页面为 ''。
  */
 $active_tab = $active_tab ?? 'dashboard';
 $page_title = $page_title ?? '管理后台';
+if (!isset($base_prefix) || !in_array($base_prefix, ['../', ''], true)) {
+    $base_prefix = '../';
+}
+$root_dir = $base_prefix === '' ? '' : '../';
+$admin_dir = $base_prefix === '' ? 'admin/' : '';
+if (!function_exists('adminNavClass')) {
+    function adminNavClass($tab, $active_tab) {
+        return $tab === $active_tab
+            ? 'tab-button py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600 font-bold'
+            : 'tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700';
+    }
+}
 if (!isset($record_summary) && isset($pdo)) {
     if (function_exists('adminRecordSummary')) {
         $record_summary = adminRecordSummary($pdo);
@@ -22,10 +36,10 @@ if (!isset($record_summary) && isset($pdo)) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($page_title) ?> - <?= defined('SITE_NAME') ? htmlspecialchars(SITE_NAME) : '抽奖系统' ?></title>
-    <link rel="stylesheet" href="../font-awesome-4.7.0/css/font-awesome.min.css">
-    <link rel="stylesheet" href="../assets/css/fa-aliases.css">
-    <link rel="stylesheet" href="../assets/css/ui.css">
-    <link rel="stylesheet" href="../assets/css/admin.css">
+    <link rel="stylesheet" href="<?= $root_dir ?>font-awesome-4.7.0/css/font-awesome.min.css">
+    <link rel="stylesheet" href="<?= $root_dir ?>assets/css/fa-aliases.css">
+    <link rel="stylesheet" href="<?= $root_dir ?>assets/css/ui.css">
+    <link rel="stylesheet" href="<?= $root_dir ?>assets/css/admin.css">
 </head>
 <body>
     <div class="container mx-auto px-4 py-8">
@@ -35,7 +49,7 @@ if (!isset($record_summary) && isset($pdo)) {
                 <h1>抽奖与报销工作台</h1>
                 <p>集中管理活动与中奖记录，让每一笔报销清晰有序。</p>
             </div>
-            <a href="../index.php" target="_blank"><i class="fa fa-external-link mr-2"></i>打开抽奖首页</a>
+            <a href="<?= $root_dir ?>index.php" target="_blank"><i class="fa fa-external-link mr-2"></i>打开抽奖首页</a>
         </header>
 
         <?php if (defined('PREVIEW_MODE') && PREVIEW_MODE): ?>
@@ -86,31 +100,31 @@ if (!isset($record_summary) && isset($pdo)) {
                 </div>
                 <p>工作空间</p>
                 <nav class="-mb-px flex space-x-8 px-6">
-                    <a href="index.php" id="tab-dashboard" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'dashboard' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>index.php" id="tab-dashboard" class="<?= adminNavClass('dashboard', $active_tab) ?>">
                         <i class="fa fa-dashboard mr-2"></i>概览面板
                     </a>
-                    <a href="projects.php" id="tab-projects" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'projects' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>projects.php" id="tab-projects" class="<?= adminNavClass('projects', $active_tab) ?>">
                         <i class="fa fa-sitemap mr-2"></i>项目管理
                     </a>
-                    <a href="prizes.php" id="tab-prizes" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'prizes' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>prizes.php" id="tab-prizes" class="<?= adminNavClass('prizes', $active_tab) ?>">
                         <i class="fa fa-gift mr-2"></i>奖品管理
                     </a>
-                    <a href="users.php" id="tab-users" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'users' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>users.php" id="tab-users" class="<?= adminNavClass('users', $active_tab) ?>">
                         <i class="fa fa-users mr-2"></i>用户管理
                     </a>
-                    <a href="user_times.php" id="tab-user-times" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'user-times' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>user_times.php" id="tab-user-times" class="<?= adminNavClass('user-times', $active_tab) ?>">
                         <i class="fa fa-clock-o mr-2"></i>次数分配
                     </a>
-                    <a href="lottery_records.php" id="tab-records" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'records' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>lottery_records.php" id="tab-records" class="<?= adminNavClass('records', $active_tab) ?>">
                         <i class="fa fa-history mr-2"></i>抽奖记录
                     </a>
-                    <a href="../expense.php" id="tab-expense" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
+                    <a href="<?= $root_dir ?>expense.php" id="tab-expense" class="<?= adminNavClass('expense', $active_tab) ?>">
                         <i class="fa fa-money mr-2"></i>报销管理
                     </a>
-                    <a href="settings.php" id="tab-settings" class="tab-button py-4 px-1 border-b-2 font-medium text-sm <?= $active_tab === 'settings' ? 'border-blue-500 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700' ?>">
+                    <a href="<?= $admin_dir ?>settings.php" id="tab-settings" class="<?= adminNavClass('settings', $active_tab) ?>">
                         <i class="fa fa-link mr-2"></i>接口设置
                     </a>
-                    <a href="index.php?action=logout" onclick="return confirm('确定要退出登录吗？')" id="tab-logout" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
+                    <a href="<?= $admin_dir ?>index.php?action=logout" onclick="return confirm('确定要退出登录吗？')" id="tab-logout" class="tab-button py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700">
                         <i class="fa fa-sign-out mr-2"></i>退出登录
                     </a>
                 </nav>
