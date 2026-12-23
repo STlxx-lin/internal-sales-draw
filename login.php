@@ -102,7 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <ul class="auth-tips">
             <li><?php echo siteIcon('info'); ?><span>登录账号由 OA 系统统一维护，无需密码。</span></li>
-            <li><?php echo siteIcon('info'); ?><span>首次登录会自动匹配本系统登记的同名用户；如提示未登记，请联系管理员在后台添加并绑定 OA 账号。</span></li>
+            <li><?php echo siteIcon('info'); ?><span>支持 OA 用户名、昵称、邮箱前缀，以及本系统登记的中文名/英文名自动识别，登录后自动绑定。</span></li>
+            <li><?php echo siteIcon('info'); ?><span>如提示未登记，请联系管理员在后台「用户管理」中添加用户。</span></li>
         </ul>
     </section>
 </main>

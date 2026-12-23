@@ -121,13 +121,37 @@ if (!function_exists('oaApiRequest')) {
 }
 
 if (!function_exists('oaApiListUsers')) {
-    /** 拉取 OA 用户列表 */
+    /** 拉取 OA 用户列表（含工单系统用户信息中的补充账号，如 Nichole） */
     function oaApiListUsers($base, $token, &$error = null) {
         $json = oaApiRequest($base, $token, 'users:list', ['pageSize' => 1000, 'fields' => 'id,username,nickname,email'], $error);
         if ($json === null) {
             return null;
         }
-        return (isset($json['data']) && is_array($json['data'])) ? $json['data'] : [];
+        $users = (isset($json['data']) && is_array($json['data'])) ? $json['data'] : [];
+
+        // 补充：OA 工单系统-用户信息中维护的账号（例如 Nichole）
+        $extraErr = null;
+        $extra = oaApiRequest($base, $token, 't_2en4tgo7n4n:list', ['pageSize' => 500], $extraErr);
+        if (is_array($extra) && isset($extra['data']) && is_array($extra['data'])) {
+            $known = [];
+            foreach ($users as $u) {
+                $known[oaNormText($u['username'] ?? '')] = true;
+                $known[oaNormText($u['nickname'] ?? '')] = true;
+            }
+            foreach ($extra['data'] as $row) {
+                $name = trim((string)($row['f_6gn7j4flc7c'] ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+                $key = oaNormText($name);
+                if (!empty($known[$key])) {
+                    continue;
+                }
+                $users[] = ['id' => $row['id'] ?? null, 'username' => $name, 'nickname' => $name, 'email' => '', '_source' => 'workorder'];
+                $known[$key] = true;
+            }
+        }
+        return $users;
     }
 }
 
@@ -148,6 +172,40 @@ if (!function_exists('oaNameTokens')) {
             $parts = preg_split('/[\s\-]+/', $norm);
         }
         return array_values(array_filter(array_map('trim', (array)$parts), function ($x) { return $x !== ''; }));
+    }
+}
+
+if (!function_exists('oaEmailLocalPart')) {
+    function oaEmailLocalPart($email) {
+        $email = trim((string)$email);
+        $pos = strpos($email, '@');
+        return $pos === false ? '' : substr($email, 0, $pos);
+    }
+}
+
+if (!function_exists('oaCjkTokens')) {
+    /** 中文词元 */
+    function oaCjkTokens($tokens) {
+        $out = [];
+        foreach ((array)$tokens as $t) {
+            if (preg_match('/[\x{4e00}-\x{9fff}]/u', $t)) {
+                $out[] = $t;
+            }
+        }
+        return $out;
+    }
+}
+
+if (!function_exists('oaLatinTokens')) {
+    /** 英文词元（不含中文） */
+    function oaLatinTokens($tokens) {
+        $out = [];
+        foreach ((array)$tokens as $t) {
+            if (!preg_match('/[\x{4e00}-\x{9fff}]/u', $t) && preg_match('/[a-z]/i', $t)) {
+                $out[] = $t;
+            }
+        }
+        return $out;
     }
 }
 
@@ -182,27 +240,40 @@ if (!function_exists('oaFindAccount')) {
             }
         }
         $nickExact = [];
+        $emailExact = [];
+        $emailLocalExact = [];
         foreach ($oaUsers as $u) {
             if (oaNormText($u['nickname'] ?? '') === $accNorm) {
                 $nickExact[] = $u;
             }
+            $email = oaNormText($u['email'] ?? '');
+            if ($email !== '' && $email === $accNorm) {
+                $emailExact[] = $u;
+            }
+            $local = oaNormText(oaEmailLocalPart($u['email'] ?? ''));
+            if ($local !== '' && $local === $accNorm) {
+                $emailLocalExact[] = $u;
+            }
         }
-        if (count($nickExact) === 1) {
-            return [$nickExact[0], null];
-        }
-        if (count($nickExact) > 1) {
-            $names = array_map(function ($u) { return $u['username'] ?? ''; }, $nickExact);
-            return [null, '匹配到多个 OA 账号，请使用用户名登录：' . implode('、', array_slice($names, 0, 5))];
+        foreach ([[$nickExact, '昵称'], [$emailExact, '邮箱'], [$emailLocalExact, '邮箱前缀']] as $pair) {
+            list($hits, $kind) = $pair;
+            if (count($hits) === 1) {
+                return [$hits[0], null];
+            }
+            if (count($hits) > 1) {
+                $names = array_map(function ($u) { return $u['username'] ?? ''; }, $hits);
+                return [null, '匹配到多个 OA 账号（按' . $kind . '），请使用完整用户名登录：' . implode('、', array_slice($names, 0, 5))];
+            }
         }
 
-        // 2) 分词包含匹配（如输入“陈萌萌”匹配“Yulia-陈萌萌”）
+        // 2) 分词包含匹配（如输入“陈萌萌”匹配“Yulia-陈萌萌”、输入“veronica”匹配邮箱前缀）
         $inTokens = oaNameTokens($account);
         if (empty($inTokens)) {
             return [null, '请输入有效的 OA 系统账号'];
         }
         $candidates = [];
         foreach ($oaUsers as $u) {
-            $full = trim(($u['username'] ?? '') . ' ' . ($u['nickname'] ?? ''));
+            $full = trim(($u['username'] ?? '') . ' ' . ($u['nickname'] ?? '') . ' ' . ($u['email'] ?? ''));
             $uTokens = oaNameTokens($full);
             if (oaTokensSubset($inTokens, $uTokens)) {
                 $candidates[] = $u;
@@ -215,7 +286,41 @@ if (!function_exists('oaFindAccount')) {
             $names = array_map(function ($u) { return $u['username'] ?? ''; }, $candidates);
             return [null, '匹配到多个 OA 账号，请输入完整用户名：' . implode('、', array_slice($names, 0, 5))];
         }
+        // 3) 本地已绑定回溯：允许用本地姓名登录（例如 “Lynn-吴文瑞” 已绑定 OA 账号 “Lynn”）
+        if (function_exists('oaResolveAccountByLocalBinding')) {
+            $bound = oaResolveAccountByLocalBinding($account, $oaUsers);
+            if ($bound !== null) {
+                return [$bound, null];
+            }
+        }
         return [null, '在 OA 系统中未找到账号「' . $account . '」'];
+    }
+}
+
+if (!function_exists('oaResolveAccountByLocalBinding')) {
+    /** 用本地用户已绑定的 oa_account 反查 OA 用户 */
+    function oaResolveAccountByLocalBinding($account, $oaUsers) {
+        global $pdo;
+        if (!($pdo instanceof PDO)) {
+            return null;
+        }
+        try {
+            $stmt = $pdo->prepare("SELECT oa_account FROM users WHERE LOWER(name) = LOWER(?) AND oa_account IS NOT NULL AND oa_account <> '' LIMIT 1");
+            $stmt->execute([trim((string)$account)]);
+            $bound = $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return null;
+        }
+        if (!$bound) {
+            return null;
+        }
+        $boundNorm = oaNormText($bound);
+        foreach ($oaUsers as $u) {
+            if (oaNormText($u['username'] ?? '') === $boundNorm) {
+                return $u;
+            }
+        }
+        return null;
     }
 }
 
@@ -225,6 +330,7 @@ if (!function_exists('oaMatchLocalUser')) {
         $oaUsername = trim((string)($oaUser['username'] ?? ''));
         $oaNickname = trim((string)($oaUser['nickname'] ?? ''));
         $oaEmail = trim((string)($oaUser['email'] ?? ''));
+        $oaEmailLocal = trim(oaEmailLocalPart($oaEmail));
 
         // 1) 已绑定的 OA 账号
         if ($oaUsername !== '') {
@@ -242,18 +348,19 @@ if (!function_exists('oaMatchLocalUser')) {
 
         $allUsers = $pdo->query("SELECT * FROM users ORDER BY id")->fetchAll();
 
-        // 2) 本地姓名精确匹配 OA 用户名 / 昵称
-        $exactNames = array_filter(array_unique([$oaUsername, $oaNickname, $account]));
-        $exactNorm = [];
-        foreach ($exactNames as $n) {
+        $oaIdNames = array_filter(array_unique([$oaUsername, $oaNickname, $oaEmail, $oaEmailLocal, $account]));
+        $oaNormNames = [];
+        foreach ($oaIdNames as $n) {
             $norm = oaNormText($n);
             if ($norm !== '') {
-                $exactNorm[] = $norm;
+                $oaNormNames[] = $norm;
             }
         }
+
+        // 2) 本地姓名精确匹配 OA 用户名 / 昵称 / 邮箱 / 邮箱前缀 / 输入账号
         $exactHits = [];
         foreach ($allUsers as $u) {
-            if (in_array(oaNormText($u['name'] ?? ''), $exactNorm, true)) {
+            if (in_array(oaNormText($u['name'] ?? ''), $oaNormNames, true)) {
                 $exactHits[] = $u;
             }
         }
@@ -265,12 +372,12 @@ if (!function_exists('oaMatchLocalUser')) {
             return [null, '匹配到多个本地用户（' . implode('、', $names) . '），请联系管理员在后台绑定 OA 账号'];
         }
 
-        // 3) 本地姓名与 OA 账号分词匹配（要求唯一）
-        $oaTokens = oaNameTokens(trim($oaUsername . ' ' . $oaNickname . ' ' . $oaEmail));
+        // 3) 本地姓名词元 ⊆ OA 身份词元（如“陈萌萌”匹配“Yulia-陈萌萌”）
+        $oaTokens = oaNameTokens(trim($oaUsername . ' ' . $oaNickname . ' ' . $oaEmail . ' ' . $account));
         $tokenHits = [];
         foreach ($allUsers as $u) {
             $localTokens = oaNameTokens($u['name'] ?? '');
-            if (oaTokensSubset($localTokens, $oaTokens)) {
+            if (!empty($localTokens) && oaTokensSubset($localTokens, $oaTokens)) {
                 $tokenHits[] = $u;
             }
         }
@@ -281,7 +388,121 @@ if (!function_exists('oaMatchLocalUser')) {
             $names = array_map(function ($u) { return $u['name'] . '#' . $u['id']; }, $tokenHits);
             return [null, '匹配到多个本地用户（' . implode('、', $names) . '），请联系管理员在后台绑定 OA 账号'];
         }
+
+        // 4) 英文名匹配：本地英文名与 OA 英文名（用户名/昵称/邮箱前缀）一致，且中文名不冲突
+        $oaAllTokens = oaNameTokens(trim($oaUsername . ' ' . $oaNickname . ' ' . $oaEmailLocal));
+        $oaLatin = oaLatinTokens($oaAllTokens);
+        $oaCjk = oaCjkTokens(oaNameTokens(trim($oaUsername . ' ' . $oaNickname)));
+        if (!empty($oaLatin)) {
+            $latinHits = [];
+            $latinHitsAll = [];
+            foreach ($allUsers as $u) {
+                $localTokens = oaNameTokens($u['name'] ?? '');
+                $localLatin = oaLatinTokens($localTokens);
+                $localCjk = oaCjkTokens($localTokens);
+                if (empty($localLatin)) {
+                    continue;
+                }
+                $latinOverlap = array_intersect($localLatin, $oaLatin);
+                if (empty($latinOverlap)) {
+                    continue;
+                }
+                $latinHitsAll[] = $u;
+                if (!empty($localCjk) && !empty($oaCjk) && array_values($localCjk) !== array_values($oaCjk)) {
+                    continue;
+                }
+                $latinHits[] = $u;
+            }
+            if (count($latinHits) === 1) {
+                return [$latinHits[0], null];
+            }
+            if (count($latinHits) > 1) {
+                $names = array_map(function ($u) { return $u['name'] . '#' . $u['id']; }, $latinHits);
+                return [null, '匹配到多个本地用户（' . implode('、', $names) . '），请联系管理员在后台绑定 OA 账号'];
+            }
+            // 中文名不一致但英文名全库唯一（如 Lynn 婚后改名），仍然自动识别
+            if (count($latinHitsAll) === 1) {
+                return [$latinHitsAll[0], null];
+            }
+        }
+
         return [null, '该 OA 账号尚未在抽奖系统中登记，请联系管理员在后台添加并绑定 OA 账号'];
+    }
+}
+
+if (!function_exists('oaFindAccountForLocalUser')) {
+    /** 在 OA 用户中为本地用户姓名查找唯一的 OA 账号，返回 [OA 用户, 错误信息] */
+    function oaFindAccountForLocalUser($oaUsers, $localName) {
+        $localName = trim((string)$localName);
+        if ($localName === '') {
+            return [null, '本地用户姓名为空'];
+        }
+        $norm = oaNormText($localName);
+
+        // 1) 精确匹配 OA 用户名 / 昵称 / 邮箱 / 邮箱前缀
+        $exact = [];
+        foreach ($oaUsers as $u) {
+            $names = [
+                oaNormText($u['username'] ?? ''),
+                oaNormText($u['nickname'] ?? ''),
+                oaNormText($u['email'] ?? ''),
+                oaNormText(oaEmailLocalPart($u['email'] ?? '')),
+            ];
+            if (in_array($norm, $names, true)) {
+                $exact[] = $u;
+            }
+        }
+        if (count($exact) === 1) {
+            return [$exact[0], null];
+        }
+        if (count($exact) > 1) {
+            return [null, '匹配到多个 OA 账号'];
+        }
+
+        // 2) 词元包含：本地词元 ⊆ OA 身份词元
+        $localTokens = oaNameTokens($localName);
+        if (!empty($localTokens)) {
+            $hits = [];
+            foreach ($oaUsers as $u) {
+                $oaTokens = oaNameTokens(trim(($u['username'] ?? '') . ' ' . ($u['nickname'] ?? '') . ' ' . ($u['email'] ?? '')));
+                if (oaTokensSubset($localTokens, $oaTokens)) {
+                    $hits[] = $u;
+                }
+            }
+            if (count($hits) === 1) {
+                return [$hits[0], null];
+            }
+            if (count($hits) > 1) {
+                return [null, '匹配到多个 OA 账号'];
+            }
+        }
+
+        // 3) 英文名匹配（中文名不冲突）
+        $localLatin = oaLatinTokens($localTokens);
+        $localCjk = oaCjkTokens($localTokens);
+        if (!empty($localLatin)) {
+            $hits = [];
+            foreach ($oaUsers as $u) {
+                $oaTokens = oaNameTokens(trim(($u['username'] ?? '') . ' ' . ($u['nickname'] ?? '') . ' ' . oaEmailLocalPart($u['email'] ?? '')));
+                $oaLatin = oaLatinTokens($oaTokens);
+                $oaCjk = oaCjkTokens(oaNameTokens(trim(($u['username'] ?? '') . ' ' . ($u['nickname'] ?? ''))));
+                if (empty(array_intersect($localLatin, $oaLatin))) {
+                    continue;
+                }
+                if (!empty($localCjk) && !empty($oaCjk) && array_values($localCjk) !== array_values($oaCjk)) {
+                    continue;
+                }
+                $hits[] = $u;
+            }
+            if (count($hits) === 1) {
+                return [$hits[0], null];
+            }
+            if (count($hits) > 1) {
+                return [null, '匹配到多个 OA 账号'];
+            }
+        }
+
+        return [null, '未找到匹配的 OA 账号'];
     }
 }
 

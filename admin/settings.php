@@ -48,13 +48,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $already = 0;
                 $unmatched = [];
                 $stmt = $pdo->prepare("UPDATE users SET oa_account = ? WHERE id = ?");
+                $usedAccounts = [];
                 foreach ($localUsers as $lu) {
                     if (!empty($lu['oa_account'])) {
                         $already++;
+                        $usedAccounts[strtolower($lu['oa_account'])] = (int)$lu['id'];
+                    }
+                }
+                foreach ($localUsers as $lu) {
+                    if (!empty($lu['oa_account'])) {
                         continue;
                     }
-                    // 用本地姓名在 OA 用户中查找唯一匹配
-                    list($oaUser, $findErr) = oaFindAccount($users, $lu['name']);
+                    // 用本地姓名在 OA 用户中查找唯一匹配（支持邮箱前缀、英文名等）
+                    list($oaUser, $findErr) = oaFindAccountForLocalUser($users, $lu['name']);
                     if (!$oaUser) {
                         $unmatched[] = $lu['name'];
                         continue;
@@ -64,13 +70,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $unmatched[] = $lu['name'];
                         continue;
                     }
-                    $chk = $pdo->prepare("SELECT id FROM users WHERE LOWER(oa_account) = LOWER(?) AND oa_account <> '' AND id <> ? LIMIT 1");
-                    $chk->execute([$oaUsername, (int)$lu['id']]);
-                    if ($chk->fetch()) {
+                    $key = strtolower($oaUsername);
+                    if (isset($usedAccounts[$key]) && $usedAccounts[$key] !== (int)$lu['id']) {
                         $unmatched[] = $lu['name'];
                         continue;
                     }
                     $stmt->execute([$oaUsername, (int)$lu['id']]);
+                    $usedAccounts[$key] = (int)$lu['id'];
                     $bound++;
                 }
                 logAdminAction('sync_oa_accounts', '成功', ['bound' => $bound, 'already' => $already, 'unmatched' => $unmatched], $admin_log_file);
@@ -145,7 +151,7 @@ require dirname(__DIR__) . '/views/admin/header.php';
     <h3 class="font-bold text-gray-800 text-base mb-3"><i class="fa fa-info-circle text-teal-600 mr-2"></i>登录说明</h3>
     <ul class="text-sm text-gray-600 space-y-2">
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>用户在前台 <code>login.php</code> 输入 OA 系统账号（如 <b>Ethan</b>），系统调用 OA 接口校验账号后免密登录。</li>
-        <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>优先按已绑定的 OA 账号匹配本地用户；未绑定时按姓名自动匹配（支持“陈萌萌”匹配“Yulia-陈萌萌”）。</li>
+        <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>优先按已绑定的 OA 账号匹配本地用户；未绑定时自动按姓名、昵称、邮箱前缀、英文名智能匹配（如“陈萌萌”→“Yulia-陈萌萌”、“Chris”→“Chris”）。</li>
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>如自动匹配失败或存在重名，请在“用户管理”中编辑用户并填写 OA 系统账号。</li>
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>抽奖次数、中奖记录等仍与“用户管理”中的账号一一对应，登录后按账号身份抽奖，不再依赖 IP。</li>
     </ul>
