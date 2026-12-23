@@ -13,14 +13,16 @@ if (isset($_GET['start'])) {
         header('Location: index.php');
         exit;
     }
-    // OA 的 OIDC 动态注册只允许 http 回环回调地址：同机 LAN 入口先收敛到回环地址，远端回退手动登录
+    // OA 的 OIDC 动态注册只允许 http 回环回调地址：
+    // - 同机 LAN 入口先收敛到回环地址走授权码流程
+    // - 其他设备走 OA 设备码流程（oa_sso_device.php），无需回调地址
     list($host, $port) = ssoSplitHostPort($_SERVER['HTTP_HOST'] ?? '', $_SERVER['SERVER_PORT'] ?? '8888');
     if (!ssoIsLoopbackHost($host)) {
         if (ssoSameMachineRequest()) {
             header('Location: ' . ssoLoopbackBaseUrl() . '/oa_sso.php?start=1');
             exit;
         }
-        header('Location: login.php?manual=1&sso=local_only');
+        header('Location: oa_sso_device.php');
         exit;
     }
     $callback = ssoCurrentCallbackUrl();
