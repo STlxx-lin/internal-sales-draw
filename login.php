@@ -1,6 +1,7 @@
 <?php
 require_once 'config.php';
 require_once __DIR__ . '/views/site_shared.php';
+require_once __DIR__ . '/views/oa_sso.php';
 
 // 退出登录
 if (isset($_GET['action']) && $_GET['action'] === 'logout') {
@@ -14,6 +15,21 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
 $current_user = lotteryCurrentUser($pdo);
 if ($current_user) {
     header('Location: index.php');
+    exit;
+}
+
+// 自动发起 OA 单点登录（同机访问自动收敛到 127.0.0.1 回环地址完成 SSO；?manual=1/POST/远端访问走手动账号登录）
+$manual = isset($_GET['manual']) && $_GET['manual'] === '1';
+$same_machine = ssoSameMachineRequest();
+$sso_local_only = isset($_GET['sso']) && $_GET['sso'] === 'local_only';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !$manual && $same_machine) {
+    list($reqHost, $reqPort) = ssoSplitHostPort($_SERVER['HTTP_HOST'] ?? '', $_SERVER['SERVER_PORT'] ?? '8888');
+    if (!ssoIsLoopbackHost($reqHost)) {
+        // 通过本机 LAN IP 访问：先切到回环地址，保证 OIDC 回调与 session 一致
+        header('Location: ' . ssoLoopbackBaseUrl() . '/login.php');
+        exit;
+    }
+    header('Location: oa_sso.php?start=1');
     exit;
 }
 
@@ -67,8 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <span class="auth-icon"><?php echo siteIcon('shield', 'ico-lg'); ?></span>
             <div class="eyebrow"><span class="dot"></span>OA 系统账号 · 免密登录</div>
             <h1 id="auth-title"><?php echo htmlspecialchars(SITE_NAME); ?></h1>
-            <p>输入您的 OA 系统账号（如 <b>Ethan</b>），验证通过后进入抽奖大厅。</p>
+            <p>已通过 OA 单点登录自动识别；如需手动登录，请输入您的 OA 系统账号（如 <b>Ethan</b>）。</p>
         </div>
+
+        <?php if (!empty($sso_local_only) || !$same_machine): ?>
+        <div class="notice notice-warn" role="status">
+            <?php echo siteIcon('info'); ?>
+            <span>OA 单点登录仅支持在 OA 所在电脑（本机）使用；当前为其他设备访问，请使用账号手动登录。</span>
+        </div>
+        <?php endif; ?>
 
         <?php if ($error): ?>
         <div class="notice notice-error" role="alert">
@@ -105,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <li><?php echo siteIcon('info'); ?><span>支持 OA 用户名、昵称、邮箱前缀，以及本系统登记的中文名/英文名自动识别，登录后自动绑定。</span></li>
             <li><?php echo siteIcon('info'); ?><span>如提示未登记，请联系管理员在后台「用户管理」中添加用户。</span></li>
         </ul>
+        <p class="auth-foot" style="text-align:center"><a href="oa_sso.php?start=1">使用 OA 单点登录</a></p>
     </section>
 </main>
 

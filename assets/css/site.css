@@ -423,3 +423,7 @@
     .who-group .who:not(.who-logout) span { display: none; }
     .who-group .who:not(.who-logout) { padding: 6px 9px; }
 }
+
+/* ---------- 提示条：警告（SSO 仅本机可用） ---------- */
+.notice-warn { background: var(--warn-track); color: var(--warn); border: 1px solid rgba(240, 193, 90, .32); }
+.notice-warn b { color: var(--gold-bright); font-weight: 600; }
