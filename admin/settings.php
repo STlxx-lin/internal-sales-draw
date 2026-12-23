@@ -2,6 +2,7 @@
 // settings.php - OA 接口与系统设置
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__) . '/admin_records.php';
+require_once dirname(__DIR__) . '/views/oa_sso.php';
 
 $message = '';
 $error = '';
@@ -13,13 +14,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'save_oa_api':
                 $url = trim($_POST['oa_api_url'] ?? '');
                 $token = trim($_POST['oa_api_token'] ?? '');
+                $sso_issuer = trim($_POST['oa_sso_issuer'] ?? '');
                 if ($url !== '' && !preg_match('#^https?://#i', $url)) {
-                    throw new Exception('接口地址必须以 http:// 或 https:// 开头');
+                    throw new Exception('OA 接口地址必须以 http:// 或 https:// 开头');
+                }
+                if ($sso_issuer !== '' && !preg_match('#^https?://#i', $sso_issuer)) {
+                    throw new Exception('OA 授权地址必须以 http:// 或 https:// 开头');
                 }
                 appSettingSet($pdo, 'oa_api_url', $url);
                 appSettingSet($pdo, 'oa_api_token', $token);
-                logAdminAction('save_oa_api', '成功', ['oa_api_url' => $url], $admin_log_file);
+                appSettingSet($pdo, 'oa_sso_issuer', rtrim($sso_issuer, '/'));
+                logAdminAction('save_oa_api', '成功', ['oa_api_url' => $url, 'oa_sso_issuer' => $sso_issuer], $admin_log_file);
                 header('Location: settings.php?msg=' . urlencode('OA 接口设置已保存'));
+                exit;
+
+            case 'test_oa_sso':
+                header('Content-Type: application/json; charset=utf-8');
+                $issuer = trim($_POST['oa_sso_issuer'] ?? '');
+                if ($issuer === '') {
+                    $issuer = oaApiSettings($pdo)['url'];
+                }
+                $issuer = rtrim($issuer, '/');
+                if (!preg_match('#^https?://#i', $issuer)) {
+                    echo json_encode(['success' => false, 'message' => '授权地址必须以 http:// 或 https:// 开头'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                // 探测 OIDC 发现文档，确认授权地址可用
+                $meta = null;
+                list($mstatus, $mbody) = ssoHttpRequest($issuer . '/.well-known/openid-configuration', 'GET', null, ['Accept: application/json'], 10);
+                if ($mstatus === 200) {
+                    $meta = json_decode((string)$mbody, true);
+                }
+                if (!is_array($meta) || empty($meta['issuer'])) {
+                    // 兼容只填根地址（如 http://192.168.0.54:13000）时自动补 /api
+                    $alt = preg_replace('#/api$#', '', $issuer) . '/api';
+                    $alt = preg_replace('#/api/api$#', '/api', $alt);
+                    list($mstatus2, $mbody2) = ssoHttpRequest($alt . '/.well-known/openid-configuration', 'GET', null, ['Accept: application/json'], 10);
+                    if ($mstatus2 === 200) {
+                        $meta2 = json_decode((string)$mbody2, true);
+                        if (is_array($meta2) && !empty($meta2['issuer'])) {
+                            $meta = $meta2;
+                            $issuer = $alt;
+                        }
+                    }
+                }
+                if (!is_array($meta) || empty($meta['issuer'])) {
+                    echo json_encode(['success' => false, 'message' => '无法读取 OIDC 配置（HTTP ' . $mstatus . '），请检查授权地址是否正确'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $dCfg = ssoDeviceClientConfig($pdo);
+                $post = [
+                    'client_id' => $dCfg['client_id'],
+                    'client_secret' => $dCfg['client_secret'],
+                    'scope' => 'openid profile email',
+                ];
+                list($dstatus, $dbody) = ssoHttpRequest($issuer . '/idpOAuth/device/auth', 'POST', $post, ['Accept: application/json'], 10);
+                $djson = json_decode((string)$dbody, true);
+                if ($dstatus !== 200 || !is_array($djson) || empty($djson['user_code'])) {
+                    $detail = is_array($djson) && !empty($djson['error_description']) ? $djson['error_description'] : ('HTTP ' . $dstatus);
+                    echo json_encode(['success' => false, 'message' => 'OIDC 配置可读取，但设备码授权失败：' . $detail], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                echo json_encode([
+                    'success' => true,
+                    'message' => '授权地址可用：OIDC issuer = ' . $meta['issuer'] . '，设备码流程已就绪（示例设备码 ' . $djson['user_code'] . '）',
+                ], JSON_UNESCAPED_UNICODE);
                 exit;
 
             case 'test_oa_api':
@@ -98,6 +157,7 @@ if (!empty($_GET['msg'])) {
 
 $record_summary = adminRecordSummary($pdo);
 $oa_settings = oaApiSettings($pdo);
+$oa_sso_settings = ssoClientConfig($pdo);
 $bound_count = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE oa_account IS NOT NULL AND oa_account <> ''")->fetchColumn();
 $total_users = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 
@@ -128,18 +188,27 @@ require dirname(__DIR__) . '/views/admin/header.php';
             <textarea id="oa_api_token" name="oa_api_token" rows="4" class="w-full border border-gray-300 rounded-lg px-3 py-2 font-mono text-xs" placeholder="粘贴 OA 系统 API Key / JWT"><?= htmlspecialchars($oa_settings['token']) ?></textarea>
             <p class="text-xs text-gray-500 mt-1">用于调用 OA 的 users:list 接口校验系统账号，需具备用户查看权限。</p>
         </div>
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-2" for="oa_sso_issuer">OIDC 授权地址（Issuer）</label>
+            <input type="text" id="oa_sso_issuer" name="oa_sso_issuer" value="<?= htmlspecialchars($oa_sso_settings['issuer']) ?>" class="w-full border border-gray-300 rounded-lg px-3 py-2" placeholder="http://192.168.0.54:13000/api">
+            <p class="text-xs text-gray-500 mt-1">OA（NocoBase）的 OIDC issuer 地址，单点登录的授权页、令牌交换和用户信息都走这里；留空则使用系统默认值。填写 <code>/api</code> 结尾地址即可（如 http://192.168.0.54:13000/api）。</p>
+        </div>
         <div class="flex flex-wrap gap-3">
             <button type="submit" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition flex items-center">
                 <i class="fa fa-save mr-2"></i>保存设置
             </button>
             <button type="button" onclick="testOaApi()" class="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition flex items-center">
-                <i class="fa fa-plug mr-2"></i>测试连接
+                <i class="fa fa-plug mr-2"></i>测试接口连接
             </button>
-            <button type="button" onclick="if(confirm('将根据本地用户姓名自动匹配并绑定 OA 账号，未绑定的用户才会被处理，是否继续？')){document.getElementById('sync-form').submit();}" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition flex items-center">
+            <button type="button" onclick="testOaSso()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg transition flex items-center">
+                <i class="fa fa-shield mr-2"></i>测试单点登录
+            </button>
+            <button type="button" onclick="if(confirm('将根据本地用户姓名自动匹配并绑定 OA 账号，未绑定的用户才会被处理，是否继续？')){document.getElementById('sync-form').submit();}" class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition flex items-center">
                 <i class="fa fa-refresh mr-2"></i>自动匹配并绑定 OA 账号
             </button>
         </div>
         <div id="oa-test-result" class="mt-4 hidden rounded-lg px-4 py-3 text-sm"></div>
+        <div id="oa-sso-test-result" class="mt-4 hidden rounded-lg px-4 py-3 text-sm"></div>
     </div>
 </form>
 
@@ -154,10 +223,30 @@ require dirname(__DIR__) . '/views/admin/header.php';
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>优先按已绑定的 OA 账号匹配本地用户；未绑定时自动按姓名、昵称、邮箱前缀、英文名智能匹配（如“陈萌萌”→“Yulia-陈萌萌”、“Chris”→“Chris”）。</li>
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>如自动匹配失败或存在重名，请在“用户管理”中编辑用户并填写 OA 系统账号。</li>
         <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>抽奖次数、中奖记录等仍与“用户管理”中的账号一一对应，登录后按账号身份抽奖，不再依赖 IP。</li>
+        <li class="flex gap-2"><i class="fa fa-angle-right text-teal-600 mt-1"></i><span>OA 单点登录（SSO）使用上方「OIDC 授权地址」：本机访问走授权码流程，其他设备走设备码授权（在 OA 中确认设备码后自动登录）。</span></li>
     </ul>
 </div>
 
 <script>
+function testOaSso() {
+    var result = document.getElementById('oa-sso-test-result');
+    result.className = 'mt-4 rounded-lg px-4 py-3 text-sm bg-gray-100 text-gray-700';
+    result.textContent = '正在测试授权地址...';
+    var form = new FormData();
+    form.append('action', 'test_oa_sso');
+    form.append('oa_sso_issuer', document.getElementById('oa_sso_issuer').value);
+    fetch('settings.php', { method: 'POST', body: form })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            result.className = 'mt-4 rounded-lg px-4 py-3 text-sm ' + (data.success ? 'bg-green-100 text-green-700 border border-green-200' : 'bg-red-100 text-red-700 border border-red-200');
+            result.textContent = data.message || (data.success ? '授权地址可用' : '授权地址不可用');
+        })
+        .catch(function () {
+            result.className = 'mt-4 rounded-lg px-4 py-3 text-sm bg-red-100 text-red-700 border border-red-200';
+            result.textContent = '测试请求失败，请重试';
+        });
+}
+
 function testOaApi() {
     var result = document.getElementById('oa-test-result');
     result.className = 'mt-4 rounded-lg px-4 py-3 text-sm bg-gray-100 text-gray-700';
