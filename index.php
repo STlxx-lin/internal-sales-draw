@@ -568,18 +568,13 @@ logUserAction('index_view', '成功', ['user_id' => $user['id'], 'project_id' =>
             var extraLaps = 5 * 360; // 额外平滑转5圈
             currentRotation += extraLaps + delta;
 
-            var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (reduceMotion) {
-                wheel.classList.remove('is-spinning');
-                wheel.style.transform = 'rotate(' + currentRotation + 'deg)';
-            } else {
-                wheel.classList.add('is-spinning');
-                // 强制一次回流，确保 transition 从当前角度起算
-                void wheel.offsetWidth;
-                wheel.style.transform = 'rotate(' + currentRotation + 'deg)';
-            }
+            // 抽奖转盘动画始终播放（系统“减少动态效果”下也保留，否则看不到开奖过程）
+            wheel.classList.add('is-spinning');
+            // 强制一次回流，确保 transition 从当前角度起算
+            void wheel.offsetWidth;
+            wheel.style.transform = 'rotate(' + currentRotation + 'deg)';
 
-            var wait = reduceMotion ? 60 : 4600;
+            var wait = 4600;
             setTimeout(function () {
                 isRotating = false;
                 setSpinState(false);

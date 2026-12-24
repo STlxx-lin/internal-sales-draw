@@ -241,7 +241,8 @@
     }
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-        .wheel-disc.is-spinning { transition: none; }
+        /* 开奖转盘动画是核心反馈，系统开启“减少动态效果”时仍保留 */
+        .wheel-disc.is-spinning { transition: transform 4.6s cubic-bezier(.12, .82, .08, 1) !important; }
     }
 
 /* ============================================================
